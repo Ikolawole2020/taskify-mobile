@@ -547,7 +547,7 @@ const getStyles = () =>
     borderTopWidth: 1,
     borderBottomWidth: 1,
     borderColor: Colors.borderLight,
-    backgroundColor: 'rgba(2, 6, 23, 0.8)',
+    backgroundColor: Colors.surfaceDark,
     paddingVertical: 10,
   },
   pillScroll: {

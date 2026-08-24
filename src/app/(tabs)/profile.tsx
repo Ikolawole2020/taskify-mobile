@@ -500,7 +500,7 @@ export default function ProfileScreen() {
 
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.cancelModalBtn} onPress={() => setShowDeleteModal(false)}>
-                <Text style={{ color: '#cbd5e1', fontWeight: '600' }}>Cancel</Text>
+                <Text style={{ color: Colors.text, fontWeight: '600' }}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.confirmDeleteBtn} onPress={confirmDeleteAccount} disabled={deleting}>
                 <Text style={{ color: '#ffffff', fontWeight: 'bold' }}>{deleting ? 'Deleting...' : 'Yes, Delete'}</Text>
@@ -518,7 +518,7 @@ const getStyles = () =>
   StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#070b14',
+    backgroundColor: Colors.background,
   },
   scrollContent: {
     padding: 20,
@@ -573,7 +573,7 @@ const getStyles = () =>
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(15, 23, 42, 0.8)',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     borderRadius: 20,
@@ -614,7 +614,7 @@ const getStyles = () =>
   },
   statBox: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.8)',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     borderRadius: 16,
@@ -632,7 +632,7 @@ const getStyles = () =>
     marginTop: 2,
   },
   card: {
-    backgroundColor: 'rgba(15, 23, 42, 0.8)',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     borderRadius: 20,
@@ -665,7 +665,7 @@ const getStyles = () =>
     marginBottom: 6,
   },
   input: {
-    backgroundColor: 'rgba(2, 6, 23, 0.8)',
+    backgroundColor: Colors.surfaceDark,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     borderRadius: 12,
@@ -850,21 +850,21 @@ const getStyles = () =>
     padding: 20,
   },
   modalContent: {
-    backgroundColor: '#0f172a',
+    backgroundColor: Colors.surface,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
+    borderColor: Colors.border,
     padding: 20,
   },
   modalTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#ffffff',
+    color: Colors.text,
     marginBottom: 6,
   },
   modalSubtitle: {
     fontSize: 13,
-    color: '#94a3b8',
+    color: Colors.textSecondary,
     marginBottom: 20,
     lineHeight: 18,
   },
@@ -874,7 +874,7 @@ const getStyles = () =>
   },
   cancelModalBtn: {
     flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: Colors.surfaceDark,
     paddingVertical: 12,
     borderRadius: 12,
     alignItems: 'center',
