@@ -73,7 +73,7 @@ export default function RegisterScreen() {
       if (!result?.ok) {
         // Account exists — user can still verify via the Resend button next screen
         setError(
-          'Account created, but the email could not be sent. Tap Resend Code on the next screen.'
+          `Account created, but the email could not be sent${result?.detail ? ` (${result.detail})` : ''}. Tap Resend Code on the next screen.`
         );
       }
 
