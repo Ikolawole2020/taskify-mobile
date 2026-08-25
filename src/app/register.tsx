@@ -550,7 +550,7 @@ const getStyles = () =>
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: Colors.blue,
+    backgroundColor: Colors.primary,
     borderRadius: 12,
     paddingVertical: 14,
     marginTop: 8,

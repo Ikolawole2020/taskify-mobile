@@ -6,51 +6,53 @@
 type Palette = Record<string, string>;
 
 const darkPalette: Palette = {
-  background: '#070b14',
-  surface: 'rgba(15, 23, 42, 0.8)',
-  surfaceDark: 'rgba(2, 6, 23, 0.8)',
-  border: 'rgba(255, 255, 255, 0.1)',
-  borderLight: 'rgba(255, 255, 255, 0.05)',
+  // Deep blue-navy identity
+  background: '#071033',
+  surface: 'rgba(13, 28, 68, 0.85)',
+  surfaceDark: 'rgba(4, 12, 36, 0.9)',
+  border: 'rgba(96, 140, 255, 0.16)',
+  borderLight: 'rgba(96, 140, 255, 0.07)',
   primary: '#F97316',
   primaryDark: '#ea580c',
-  blue: '#2563eb',
-  blueLight: '#60a5fa',
+  blue: '#3b82f6',
+  blueLight: '#93c5fd',
   cyan: '#38bdf8',
   emerald: '#34d399',
   amber: '#fbbf24',
   rose: '#f43f5e',
   text: '#ffffff',
-  textSecondary: '#94a3b8',
-  textMuted: '#64748b',
-  textLight: '#cbd5e1',
-  slate800: '#1e293b',
-  slate900: '#0f172a',
-  slate950: '#020617',
+  textSecondary: '#a5b8e8',
+  textMuted: '#6479b3',
+  textLight: '#c7d5f5',
+  slate800: '#16264f',
+  slate900: '#0e1b40',
+  slate950: '#071033',
 };
 
 const lightPalette: Palette = {
-  // Soft cool-grey canvas instead of stark white
-  background: '#eef1f7',
-  // Solid white cards read cleaner than translucent ones on light
+  // Warm white + orange identity
+  background: '#fdf8f3',
   surface: '#ffffff',
-  surfaceDark: '#e6ebf3',
-  border: 'rgba(13, 27, 62, 0.08)',
-  borderLight: 'rgba(13, 27, 62, 0.04)',
+  surfaceDark: '#f9efe6',
+  border: 'rgba(234, 88, 12, 0.16)',
+  borderLight: 'rgba(234, 88, 12, 0.08)',
   primary: '#ea580c',
   primaryDark: '#c2410c',
-  blue: '#2563eb',
-  blueLight: '#1d4ed8',
-  cyan: '#0369a1',
+  // Interactive accents go orange in light mode
+  blue: '#ea580c',
+  blueLight: '#c2410c',
+  cyan: '#b45309',
+  // Semantic status colours stay recognisable
   emerald: '#047857',
   amber: '#b45309',
   rose: '#be123c',
-  text: '#101828',
-  textSecondary: '#475467',
-  textMuted: '#98a2b3',
-  textLight: '#344054',
-  slate800: '#dde3ee',
-  slate900: '#f2f5fa',
-  slate950: '#eef1f7',
+  text: '#1a120b',
+  textSecondary: '#6b5545',
+  textMuted: '#a08b7a',
+  textLight: '#52422f',
+  slate800: '#f3e5d8',
+  slate900: '#fbf3ec',
+  slate950: '#fdf8f3',
 };
 
 export type ThemeMode = 'dark' | 'light';

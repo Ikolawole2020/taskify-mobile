@@ -86,36 +86,48 @@ const BLUE = hex('#2563eb');
 const BLUE_DARK = hex('#1d4ed8');
 const WHITE = [255, 255, 255];
 const ORANGE = hex('#f97316');
+const ORANGE_DARK = hex('#c2410c');
 
-/** Full app icon: navy bg + blue rounded plate + white wrench + orange spark */
+/** Full app icon: deep-blue gradient bg + orange rounded tile + white wrench */
 function renderIcon() {
   const px = Buffer.alloc(SIZE * SIZE * 4);
   const cx = SIZE / 2;
-  const rTile = 210;
-  const tileHalf = 380;
+  const rTile = 200;
+  const tileHalf = 360;
   const x1 = cx - tileHalf;
   const x2 = cx + tileHalf;
 
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
       const i = (y * SIZE + x) * 4;
-      let c = mix(NAVY, NAVY_EDGE, y / SIZE);
 
+      // full-bleed deep-blue diagonal gradient
+      let c = mix(hex('#071033'), BLUE_DARK, (x + y) / (2 * SIZE));
+      // subtle glow behind the tile
+      const dGlow = Math.hypot(x - cx, y - cx) / SIZE;
+      c = mix(c, BLUE_DARK, Math.max(0, 0.5 - dGlow));
+
+      // orange rounded tile with soft edge highlight
       const qx = Math.abs(x - cx) - (tileHalf - rTile);
       const qy = Math.abs(y - cx) - (tileHalf - rTile);
       const dPlate =
         Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) +
         Math.min(Math.max(qx, qy), 0) - rTile;
       if (dPlate <= 0) {
-        c = mix(BLUE_DARK, BLUE, (y - x1) / (x2 - x1));
+        const t = ((x - x1) / (x2 - x1) + (y - x1) / (x2 - x1)) / 2;
+        c = mix(hex('#fb923c'), ORANGE_DARK, t);            // orange gradient
+        const edge = Math.min(1, -dPlate / 3);
+        if (edge > 0.85) c = mix(c, WHITE, (edge - 0.85) * 1.2);   // rim light
 
+        // white wrench glyph
         const gx = x - cx, gy = y - cx;
-        const dRing = Math.abs(Math.hypot(gx + 130, gy + 130) - 105) - 42;
-        const dHandle = distToSegment(gx, gy, -60, -60, 165, 165) - 40;
+        const dRing = Math.abs(Math.hypot(gx + 125, gy + 125) - 100) - 40;
+        const dHandle = distToSegment(gx, gy, -55, -55, 160, 160) - 38;
         if (Math.min(dRing, dHandle) <= 0) c = WHITE;
 
-        const dDot = Math.hypot(gx - 190, gy + 190) - 46;
-        if (dDot <= 0) c = ORANGE;
+        // small blue spark dot bottom-right of glyph
+        const dDot = Math.hypot(gx - 185, gy - 185) - 34;
+        if (dDot <= 0) c = hex('#93c5fd');
       }
       px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 255;
     }
