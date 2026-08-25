@@ -12,8 +12,8 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import emailjs from '@emailjs/browser';
 import API, { getApiErrorMessage } from '../lib/api';
+import { sendCodeEmail } from '../lib/email';
 import { Colors } from '../constants/theme';
 
 export default function RegisterScreen() {
@@ -62,19 +62,20 @@ export default function RegisterScreen() {
       const res = await API.post('register/', formData);
 
       // 2. Extract verification code
-      const verificationCode = res.data.verification_code;
+      const verificationCode = String(res.data.verification_code);
 
-      // 3. Send verification email via EmailJS
-      await emailjs.send(
-        'service_jsx06op',
-        'template_epi7q0f',
-        {
-          to_email: formData.email,
-          to_name: formData.first_name || formData.username,
-          code: verificationCode,
-        },
-        '7rLQNKYr45GlbZ1ED'
+      // 3. Send verification email (works on native + web)
+      const sent = await sendCodeEmail(
+        formData.email,
+        formData.first_name || formData.username,
+        verificationCode
       );
+      if (!sent) {
+        // Account exists — user can still verify via the Resend button next screen
+        setError(
+          'Account created, but the email could not be sent. Tap Resend Code on the next screen.'
+        );
+      }
 
       setSuccess(true);
       setTimeout(() => {
@@ -315,6 +316,14 @@ export default function RegisterScreen() {
               </>
             )}
           </TouchableOpacity>
+
+          {/* Terms & Conditions Notice */}
+          <View style={styles.termsRow}>
+            <Text style={styles.termsText}>By creating an account you agree to our </Text>
+            <TouchableOpacity onPress={() => router.push('/terms' as any)}>
+              <Text style={styles.termsLink}>Terms & Conditions</Text>
+            </TouchableOpacity>
+          </View>
 
           {/* Footer Link */}
           <View style={styles.footer}>
@@ -567,6 +576,9 @@ const getStyles = () =>
     borderTopColor: Colors.borderLight,
     paddingTop: 16,
   },
+  termsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: 12 },
+  termsText: { fontSize: 11, color: Colors.textSecondary },
+  termsLink: { fontSize: 11, fontWeight: '700', color: Colors.blueLight },
   footerText: {
     color: Colors.textSecondary,
     fontSize: 13,
