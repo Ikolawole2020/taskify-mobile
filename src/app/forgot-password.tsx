@@ -37,13 +37,13 @@ export default function ForgotPasswordScreen() {
 
       // Backend fallback: server couldn't email — WE send it via EmailJS
       if (res.data?.email_fallback && res.data?.fallback_code) {
-        const sent = await sendCodeEmail(
+        const result = await sendCodeEmail(
           email,
           '',
           String(res.data.fallback_code),
           'password reset'
         );
-        if (!sent) {
+        if (!result?.ok) {
           setError('Could not send the reset email. Please try again.');
           setLoading(false);
           return;

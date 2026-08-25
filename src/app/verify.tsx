@@ -65,8 +65,8 @@ export default function VerifyScreen() {
 
       // Backend fallback: server couldn't email — WE send it via EmailJS
       if (res.data?.email_fallback && res.data?.fallback_code) {
-        const sent = await sendCodeEmail(email, '', String(res.data.fallback_code), 'verification');
-        if (!sent) {
+        const result = await sendCodeEmail(email, '', String(res.data.fallback_code), 'verification');
+        if (!result?.ok) {
           setError('Could not resend the code email. Please try again.');
           setResending(false);
           return;

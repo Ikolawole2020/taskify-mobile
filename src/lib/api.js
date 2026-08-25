@@ -169,10 +169,19 @@ export function getApiErrorMessage(error, fallback = 'Something went wrong. Plea
   }
 
   const status = error.response.status;
-  const serverMsg = extractMessage(error.response.data);
+  let data = error.response.data;
+
+  // Django DEBUG pages / HTML error documents — never show these to users
+  if (typeof data === 'string' && /^\s*</.test(data)) {
+    data = null;
+    if (status === 404) return STATUS_MESSAGES[404];
+    if (status >= 500) return 'Server error. Please try again later.';
+  }
+
+  const serverMsg = extractMessage(data);
 
   // Prefer the server's own message unless it looks technical/internal.
-  if (serverMsg && !/(proxy|connectionpool|traceback|ssl|internal server)/i.test(serverMsg)) {
+  if (serverMsg && !/(proxy|connectionpool|traceback|ssl|html|internal server|<!doctype)/i.test(serverMsg)) {
     return serverMsg;
   }
 

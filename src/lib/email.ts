@@ -13,7 +13,7 @@ export async function sendCodeEmail(
   toName: string,
   code: string,
   kind: 'verification' | 'password reset' = 'verification'
-): Promise<boolean> {
+): Promise<{ ok: boolean; detail?: string }> {
   try {
     const response = await fetch(EMAILJS_URL, {
       method: 'POST',
@@ -30,8 +30,23 @@ export async function sendCodeEmail(
         },
       }),
     });
-    return response.ok;
-  } catch {
-    return false;
+
+    if (response.ok) {
+      return { ok: true };
+    }
+
+    // EmailJS returns plain-text / JSON error details — capture for debugging
+    const raw = await response.text();
+    let detail = raw;
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') detail = parsed.message || raw;
+    } catch {}
+    console.warn(`[email] EmailJS ${response.status}:`, String(detail).slice(0, 200));
+    return { ok: false, detail: `EmailJS ${response.status}` };
+  } catch (e: any) {
+    console.warn('[email] network error:', e?.message);
+    return { ok: false, detail: 'network' };
   }
 }
+

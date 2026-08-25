@@ -65,12 +65,12 @@ export default function RegisterScreen() {
       const verificationCode = String(res.data.verification_code);
 
       // 3. Send verification email (works on native + web)
-      const sent = await sendCodeEmail(
+      const result = await sendCodeEmail(
         formData.email,
         formData.first_name || formData.username,
         verificationCode
       );
-      if (!sent) {
+      if (!result?.ok) {
         // Account exists — user can still verify via the Resend button next screen
         setError(
           'Account created, but the email could not be sent. Tap Resend Code on the next screen.'
