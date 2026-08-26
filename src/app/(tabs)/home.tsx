@@ -87,6 +87,11 @@ export default function HomeScreen() {
     return () => clearTimeout(timer);
   }, [search, city, selectedCategory, ordering]);
 
+  // Initial load: categories + providers (+ first page of services)
+  useEffect(() => {
+    fetchData();
+  }, []);
+
   const onRefresh = () => {
     setRefreshing(true);
     fetchData();

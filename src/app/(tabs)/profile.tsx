@@ -25,6 +25,46 @@ export default function ProfileScreen() {
   const router = useRouter();
   const { user: authUser, refreshUser, logout: authLogout } = useAuth();
   const { mode, toggleMode } = useTheme();
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+
+  // Pick + upload a profile picture (expo-image-picker; graceful if missing)
+  const changeProfilePicture = async () => {
+    try {
+      const ImagePicker = require('expo-image-picker');
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Permission needed', 'Allow photo library access to set a profile picture.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      if (result.canceled || !result.assets?.length) return;
+
+      const asset = result.assets[0];
+      setUploadingPhoto(true);
+
+      const formData = new FormData();
+      // @ts-ignore — RN FormData file shape
+      formData.append('profile_picture', {
+        uri: asset.uri,
+        name: 'profile_picture.jpg',
+        type: 'image/jpeg',
+      });
+      await API.patch('me/', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      await refreshUser();
+      Alert.alert('Success', 'Profile picture updated.');
+    } catch (error: any) {
+      Alert.alert('Error', getApiErrorMessage(error, 'Failed to upload picture.'));
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
   const [user, setUser] = useState<any>(null);
   const [provider, setProvider] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -205,11 +245,24 @@ export default function ProfileScreen() {
           <>
             {/* User Card */}
             <View style={styles.profileCard}>
-              <RemoteImage
-                uri={user?.profile_picture}
-                style={styles.avatarCircle}
-                fallback={<Text style={styles.avatarText}>{getInitials()}</Text>}
-              />
+              <TouchableOpacity
+                onPress={changeProfilePicture}
+                disabled={uploadingPhoto}
+                style={{ position: 'relative' }}
+              >
+                <RemoteImage
+                  uri={user?.profile_picture}
+                  style={styles.avatarCircle}
+                  fallback={<Text style={styles.avatarText}>{getInitials()}</Text>}
+                />
+                <View style={styles.cameraBadge}>
+                  {uploadingPhoto ? (
+                    <ActivityIndicator size="small" color="#ffffff" />
+                  ) : (
+                    <Ionicons name="camera-outline" size={14} color="#ffffff" />
+                  )}
+                </View>
+              </TouchableOpacity>
               <View style={styles.userInfo}>
                 <Text style={styles.userName}>
                   {user?.first_name || user?.last_name
@@ -579,6 +632,19 @@ const getStyles = () =>
     borderRadius: 20,
     padding: 18,
     marginBottom: 16,
+  },
+  cameraBadge: {
+    position: 'absolute',
+    right: -4,
+    bottom: -4,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: Colors.blue,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: Colors.background,
   },
   avatarCircle: {
     width: 54,
