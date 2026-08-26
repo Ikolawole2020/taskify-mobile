@@ -13,7 +13,6 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import API, { getApiErrorMessage } from '../lib/api';
-import { sendCodeEmail } from '../lib/email';
 import { Colors } from '../constants/theme';
 
 export default function ForgotPasswordScreen() {
@@ -33,23 +32,7 @@ export default function ForgotPasswordScreen() {
     setError('');
 
     try {
-      const res = await API.post('password-reset/', { email });
-
-      // Backend fallback: server couldn't email — WE send it via EmailJS
-      if (res.data?.email_fallback && res.data?.fallback_code) {
-        const result = await sendCodeEmail(
-          email,
-          '',
-          String(res.data.fallback_code),
-          'password reset'
-        );
-        if (!result?.ok) {
-          setError('Could not send the reset email. Please try again.');
-          setLoading(false);
-          return;
-        }
-      }
-
+      await API.post('password-reset/', { email });
       router.push({
         pathname: '/reset-password',
         params: { email },

@@ -13,7 +13,6 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import API, { getApiErrorMessage } from '../lib/api';
-import { sendCodeEmail } from '../lib/email';
 import { Colors } from '../constants/theme';
 
 export default function VerifyScreen() {
@@ -61,17 +60,7 @@ export default function VerifyScreen() {
     setResending(true);
     setError('');
     try {
-      const res = await API.post('resend-code/', { email });
-
-      // Backend fallback: server couldn't email — WE send it via EmailJS
-      if (res.data?.email_fallback && res.data?.fallback_code) {
-        const result = await sendCodeEmail(email, '', String(res.data.fallback_code), 'verification');
-        if (!result?.ok) {
-          setError('Could not resend the code email. Please try again.');
-          setResending(false);
-          return;
-        }
-      }
+      await API.post('resend-code/', { email });
       setCountdown(60);
     } catch (error: any) {
       setError(getApiErrorMessage(error, 'Failed to resend code. Please try again.'));

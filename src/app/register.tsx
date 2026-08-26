@@ -13,7 +13,6 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import API, { getApiErrorMessage } from '../lib/api';
-import { sendCodeEmail } from '../lib/email';
 import { Colors } from '../constants/theme';
 
 export default function RegisterScreen() {
@@ -58,30 +57,16 @@ export default function RegisterScreen() {
     setSuccess(false);
 
     try {
-      // 1. Register user on backend
+      // 1. Register user on backend — backend emails the verification code
       const res = await API.post('register/', formData);
 
-      // 2. Extract verification code
-      const verificationCode = String(res.data.verification_code);
-
-      // 3. Send verification email (works on native + web)
-      const result = await sendCodeEmail(
-        formData.email,
-        formData.first_name || formData.username,
-        verificationCode
-      );
-      if (!result?.ok) {
-        // Account exists — user can still verify via the Resend button next screen
-        setError(
-          `Account created, but the email could not be sent${result?.detail ? ` (${result.detail})` : ''}. Tap Resend Code on the next screen.`
-        );
-      }
+      const codeForScreen = res.data?.fallback_code ?? res.data?.verification_code ?? '';
 
       setSuccess(true);
       setTimeout(() => {
         router.push({
           pathname: '/verify',
-          params: { email: formData.email, code: verificationCode },
+          params: { email: formData.email, code: codeForScreen },
         });
       }, 1500);
     } catch (err: any) {
