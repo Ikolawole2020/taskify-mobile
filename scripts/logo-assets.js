@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const Jimp = require('jimp');
 
-const SRC = path.join(__dirname, '..', '..', 'logo.jpeg');
+const SRC = path.join(__dirname, '..', '..', 'BookNfixlogo.jpeg');
 const OUT = path.join(__dirname, '..', 'assets', 'images');
 const SIZE = 1024;
 
