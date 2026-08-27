@@ -163,9 +163,9 @@ export default function PayoutSetupScreen() {
             <View style={styles.modalContent}>
               <Text style={styles.modalTitle}>Select your bank</Text>
               <ScrollView style={{ maxHeight: 400 }} keyboardShouldPersistTaps="handled">
-                {banks.map((b) => (
+                {banks.map((b, i) => (
                   <TouchableOpacity
-                    key={b.code}
+                    key={`${b.code}-${b.name}-${i}`}
                     style={styles.bankOption}
                     onPress={() => {
                       setBank(b);
