@@ -83,6 +83,14 @@ API.interceptors.request.use(
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
       }
+      // For file uploads (FormData), drop the JSON content-type so the
+      // client sets a proper multipart boundary — otherwise the backend
+      // can't parse the file and it silently fails to save.
+      if (config.data && typeof FormData !== 'undefined' && config.data instanceof FormData) {
+        delete config.headers['Content-Type'];
+        delete config.headers['Content-type'];
+        delete config.headers['content-type'];
+      }
     } catch (error) {
       console.warn('Error attaching auth token:', error);
     }
