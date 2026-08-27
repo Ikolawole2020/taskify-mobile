@@ -12,6 +12,8 @@ type RemoteImageProps = {
   fallback?: React.ReactNode;
   /** Background shown behind the fallback / while the image loads */
   placeholderColor?: string;
+  /** Change this value (e.g. a timestamp after re-upload) to force a fresh fetch */
+  version?: string | number;
 };
 
 /**
@@ -25,8 +27,17 @@ export default function RemoteImage({
   contentFit = 'cover',
   fallback = null,
   placeholderColor,
+  version,
 }: RemoteImageProps) {
   const [errored, setErrored] = useState(false);
+
+  // A new (fixed) URI must clear a previous load failure — otherwise a single
+  // error (e.g. from an old relative path) sticks forever and the component
+  // renders its fallback even after a successful upload.
+  React.useEffect(() => {
+    setErrored(false);
+  }, [uri, version]);
+
   const styles = getStyles();
 
   if (!uri || errored) {
@@ -45,7 +56,7 @@ export default function RemoteImage({
 
   return (
     <Image
-      source={{ uri: getMediaUrl(uri) }}
+      source={{ uri: getMediaUrl(uri) + (version ? `?v=${encodeURIComponent(String(version))}` : '') }}
       style={style}
       contentFit={contentFit}
       cachePolicy="memory-disk"

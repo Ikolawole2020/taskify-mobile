@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,7 +21,11 @@ export default function VerifyProviderScreen() {
   const router = useRouter();
   const [docType, setDocType] = useState('');
   const [docUri, setDocUri] = useState<string | null>(null);
+  const [docName, setDocName] = useState<string>('id_document.jpg');
+  const [docMime, setDocMime] = useState<string>('image/jpeg');
   const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Safe back: deep links / page refreshes have no history to go back to
   const goBack = () =>
@@ -36,7 +41,10 @@ export default function VerifyProviderScreen() {
         copyToCacheDirectory: true,
       });
       if (!result.canceled && result.assets?.length) {
-        setDocUri(result.assets[0].uri);
+        const asset = result.assets[0];
+        setDocUri(asset.uri);
+        setDocName(asset.name || (asset.mimeType === 'application/pdf' ? 'id_document.pdf' : 'id_document.jpg'));
+        setDocMime(asset.mimeType || (asset.name?.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'));
       }
     } catch {
       Alert.alert(
@@ -48,35 +56,45 @@ export default function VerifyProviderScreen() {
 
   const submit = async () => {
     if (!docType) {
-      Alert.alert('Missing info', 'Select your ID document type.');
+      setErrorMsg('Select your ID document type first.');
       return;
     }
     if (!docUri) {
-      Alert.alert('Missing info', 'Attach a photo or PDF of your ID document.');
+      setErrorMsg('Attach a photo or PDF of your ID document first.');
       return;
     }
 
     setSubmitting(true);
+    setErrorMsg(null);
     try {
       const formData = new FormData();
-      // @ts-ignore — RN FormData file shape
-      formData.append('id_document', {
-        uri: docUri,
-        name: 'id_document.jpg',
-        type: 'image/jpeg',
-      });
+      if (Platform.OS === 'web') {
+        // Web: blob: URIs must be converted to a real File object —
+        // RN's { uri, name, type } shape produces an empty field in browsers.
+        const res = await fetch(docUri);
+        const blob = await res.blob();
+        formData.append('id_document', new File([blob], docName, { type: docMime }));
+      } else {
+        // Native: RN's file descriptor shape
+        // @ts-ignore — RN FormData file shape
+        formData.append('id_document', { uri: docUri, name: docName, type: docMime });
+      }
       formData.append('id_document_type', docType);
 
-      await API.post('verify-request/', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      Alert.alert(
-        'Submitted!',
-        'Your document was received and is under review. We\u2019ll notify you once it\u2019s approved.',
-        [{ text: 'OK', onPress: () => goBack() }]
-      );
+      // NOTE: do NOT set Content-Type manually — RN/axios must generate it
+      // with the multipart boundary, otherwise Django cannot parse the body.
+      await API.post('verify-request/', formData);
+      setSubmitted(true);
+      if (Platform.OS !== 'web') {
+        // Native: also show a dialog; web uses the inline banner below
+        Alert.alert(
+          'Submitted!',
+          'Your document was received and is under review.',
+          [{ text: 'OK', onPress: () => goBack() }]
+        );
+      }
     } catch (error: any) {
-      Alert.alert('Error', getApiErrorMessage(error, 'Failed to submit verification.'));
+      setErrorMsg(getApiErrorMessage(error, 'Failed to submit verification.'));
     } finally {
       setSubmitting(false);
     }
@@ -127,6 +145,13 @@ export default function VerifyProviderScreen() {
           </Text>
         </TouchableOpacity>
 
+        {errorMsg && (
+          <View style={styles.errorBanner}>
+            <Ionicons name="alert-circle" size={18} color={Colors.rose} />
+            <Text style={styles.errorText}>{errorMsg}</Text>
+          </View>
+        )}
+
         <TouchableOpacity
           style={[styles.submitBtn, submitting && { opacity: 0.6 }]}
           onPress={submit}
@@ -138,6 +163,22 @@ export default function VerifyProviderScreen() {
             <Text style={styles.submitBtnText}>Submit for Review</Text>
           )}
         </TouchableOpacity>
+
+        {submitted && (
+          <View style={styles.successBanner}>
+            <Ionicons name="checkmark-circle" size={20} color={Colors.emerald} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.successTitle}>Submitted!</Text>
+              <Text style={styles.successText}>
+                Your document was received and is under review. We&apos;ll notify you once it&apos;s
+                approved.
+              </Text>
+            </View>
+            <TouchableOpacity onPress={() => goBack()}>
+              <Text style={styles.successBtn}>Done</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         <Text style={styles.footer}>
           Your document is reviewed by our team and is never shown publicly.
@@ -210,6 +251,32 @@ const getStyles = () =>
       alignItems: 'center',
     },
     submitBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+    errorBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: 'rgba(244, 63, 94, 0.12)',
+      borderWidth: 1,
+      borderColor: 'rgba(244, 63, 94, 0.4)',
+      borderRadius: 10,
+      padding: 12,
+      marginBottom: 14,
+    },
+    errorText: { flex: 1, color: Colors.rose, fontSize: 12, fontWeight: '600' },
+    successBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: 'rgba(52, 211, 153, 0.12)',
+      borderWidth: 1,
+      borderColor: 'rgba(52, 211, 153, 0.4)',
+      borderRadius: 12,
+      padding: 14,
+      marginTop: 14,
+    },
+    successTitle: { color: Colors.emerald, fontSize: 14, fontWeight: '800' },
+    successText: { color: Colors.textSecondary, fontSize: 12, lineHeight: 16, marginTop: 2 },
+    successBtn: { color: Colors.emerald, fontSize: 13, fontWeight: '800' },
     footer: {
       marginTop: 16,
       textAlign: 'center',

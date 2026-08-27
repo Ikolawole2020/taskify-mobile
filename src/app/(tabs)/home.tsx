@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import API from '../../lib/api';
 import { Colors, getCategoryIcon, getInitials, formatPrice } from '../../constants/theme';
 import RemoteImage from '../../components/RemoteImage';
+import VerifiedBadge from '../../components/VerifiedBadge';
 
 export default function HomeScreen() {
   const styles = getStyles();
@@ -368,9 +369,12 @@ export default function HomeScreen() {
                       }
                     />
                     <View style={styles.providerInfo}>
-                      <Text style={styles.providerName} numberOfLines={1}>
-                        {provider.user?.username || 'Provider'}
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                        <Text style={styles.providerName} numberOfLines={1}>
+                          {provider.user?.username || 'Provider'}
+                        </Text>
+                        {provider.is_verified && <VerifiedBadge />}
+                      </View>
                       <Text style={styles.providerCity}>📍 {provider.city || 'Lagos'}</Text>
                     </View>
                     <View style={styles.ratingBox}>

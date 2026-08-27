@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import API, { tokenStorage, getApiErrorMessage } from '../lib/api';
 import { Colors, getCategoryIcon, getInitials, formatPrice } from '../constants/theme';
 import RemoteImage from '../components/RemoteImage';
+import VerifiedBadge from '../components/VerifiedBadge';
 import { DateField, TimeField } from '../components/BookingDateTime';
 
 export default function ServiceDetailScreen() {
@@ -233,9 +234,12 @@ export default function ServiceDetailScreen() {
               />
               <View style={styles.providerInfo}>
                 <Text style={styles.providerLabel}>Service Provided By</Text>
-                <Text style={styles.providerName}>
-                  {providerUser?.username || 'Verified Artisan'}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={styles.providerName}>
+                    {providerUser?.username || 'Artisan'}
+                  </Text>
+                  {service?.provider?.is_verified && <VerifiedBadge />}
+                </View>
               </View>
               <View style={styles.viewProfile}>
                 <Text style={styles.viewProfileText}>View Profile</Text>

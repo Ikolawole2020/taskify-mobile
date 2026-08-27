@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import API, { tokenStorage } from '../lib/api';
 import { Colors, getInitials, formatPrice, formatDate } from '../constants/theme';
 import RemoteImage from '../components/RemoteImage';
+import VerifiedBadge from '../components/VerifiedBadge';
 
 export default function ProviderProfileScreen() {
   const styles = getStyles();
@@ -133,12 +134,7 @@ export default function ProviderProfileScreen() {
                 <Text style={styles.profileName} numberOfLines={1}>
                   {username}
                 </Text>
-                {provider.is_verified && (
-                  <View style={styles.verifiedBadge}>
-                    <Ionicons name="shield-checkmark" size={10} color={Colors.emerald} />
-                    <Text style={styles.verifiedText}>Verified</Text>
-                  </View>
-                )}
+                {provider.is_verified && <VerifiedBadge size="large" />}
               </View>
               <Text style={styles.profileMeta}>📍 {provider.city || 'Lagos'}</Text>
               <Text style={styles.profileMeta}>

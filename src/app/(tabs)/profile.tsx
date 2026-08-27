@@ -10,9 +10,11 @@ import {
   TextInput,
   Switch,
   Modal,
-  Alert 
+  Alert,
+  Platform
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import VerifiedBadge from '../../components/VerifiedBadge';
 import { Ionicons } from '@expo/vector-icons';
 import API, { tokenStorage, getApiErrorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -26,6 +28,9 @@ export default function ProfileScreen() {
   const { user: authUser, refreshUser, logout: authLogout } = useAuth();
   const { mode, toggleMode } = useTheme();
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  // Bumped after each successful upload so the avatar fetches a fresh (uncached) copy
+  const [avatarVersion, setAvatarVersion] = useState(0);
+  const [photoMsg, setPhotoMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // Pick + upload a profile picture (expo-image-picker; graceful if missing)
   const changeProfilePicture = async () => {
@@ -48,19 +53,31 @@ export default function ProfileScreen() {
       setUploadingPhoto(true);
 
       const formData = new FormData();
-      // @ts-ignore — RN FormData file shape
-      formData.append('profile_picture', {
-        uri: asset.uri,
-        name: 'profile_picture.jpg',
-        type: 'image/jpeg',
-      });
-      await API.patch('me/', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      if (Platform.OS === 'web') {
+        // On web the picker returns a blob: URI — convert it to a real File
+        // so the multipart body is formed correctly (RN's {uri} shape is
+        // native-only and sends an empty field in browsers).
+        const blob = await (await fetch(asset.uri)).blob();
+        formData.append('profile_picture', new File([blob], asset.fileName || 'profile.jpg', {
+          type: asset.mimeType || 'image/jpeg',
+        }));
+      } else {
+        // @ts-ignore — RN FormData file shape
+        formData.append('profile_picture', {
+          uri: asset.uri,
+          name: asset.fileName || 'profile_picture.jpg',
+          type: asset.mimeType || 'image/jpeg',
+        });
+      }
+      // NOTE: no manual Content-Type — axios/RN adds the multipart boundary
+      const res = await API.patch('me/', formData);
+      // Update BOTH the local user (what this screen renders) and the auth context
+      setUser(res.data);
+      setAvatarVersion((v) => v + 1);
       await refreshUser();
-      Alert.alert('Success', 'Profile picture updated.');
+      setPhotoMsg({ type: 'ok', text: 'Profile picture updated.' });
     } catch (error: any) {
-      Alert.alert('Error', getApiErrorMessage(error, 'Failed to upload picture.'));
+      setPhotoMsg({ type: 'err', text: getApiErrorMessage(error, 'Failed to upload picture.') });
     } finally {
       setUploadingPhoto(false);
     }
@@ -252,6 +269,7 @@ export default function ProfileScreen() {
               >
                 <RemoteImage
                   uri={user?.profile_picture}
+                  version={avatarVersion}
                   style={styles.avatarCircle}
                   fallback={<Text style={styles.avatarText}>{getInitials()}</Text>}
                 />
@@ -264,14 +282,37 @@ export default function ProfileScreen() {
                 </View>
               </TouchableOpacity>
               <View style={styles.userInfo}>
-                <Text style={styles.userName}>
-                  {user?.first_name || user?.last_name
-                    ? `${user.first_name} ${user.last_name}`.trim()
-                    : user?.username}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={styles.userName} numberOfLines={1}>
+                    {user?.first_name || user?.last_name
+                      ? `${user.first_name} ${user.last_name}`.trim()
+                      : user?.username}
+                  </Text>
+                  {user?.role === 'PROVIDER' && provider?.is_verified ? (
+                    <VerifiedBadge />
+                  ) : null}
+                </View>
                 <Text style={styles.userEmail}>@{user?.username} · {user?.role || 'CUSTOMER'}</Text>
               </View>
             </View>
+
+            {photoMsg && (
+              <TouchableOpacity
+                onPress={() => setPhotoMsg(null)}
+                style={{
+                  marginTop: 10,
+                  padding: 10,
+                  borderRadius: 10,
+                  backgroundColor: photoMsg.type === 'ok' ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)',
+                  borderWidth: 1,
+                  borderColor: photoMsg.type === 'ok' ? Colors.emerald : Colors.danger,
+                }}
+              >
+                <Text style={{ color: photoMsg.type === 'ok' ? Colors.emerald : Colors.danger, fontSize: 13, fontWeight: '600' }}>
+                  {photoMsg.text}
+                </Text>
+              </TouchableOpacity>
+            )}
 
             {/* Settings */}
             <View style={styles.settingsCard}>
