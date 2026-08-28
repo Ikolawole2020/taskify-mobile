@@ -45,7 +45,7 @@ export default function VerifyScreen() {
     try {
       await API.post('verify-email/', {
         email,
-        verification_code: code,
+        code,  // backend expects 'code', not 'verification_code'
       });
 
       router.replace('/login');
