@@ -15,6 +15,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import API, { tokenStorage, getApiErrorMessage } from '../lib/api';
 import { Colors } from '../constants/theme';
+import CategoryPicker from '../components/CategoryPicker';
 
 export default function ServiceCreateScreen() {
   const styles = getStyles();
@@ -31,6 +32,7 @@ export default function ServiceCreateScreen() {
     is_active: true,
   });
   const [categories, setCategories] = useState<any[]>([]);
+  const [catPickerOpen, setCatPickerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
@@ -199,34 +201,40 @@ export default function ServiceCreateScreen() {
 
             {/* Category Select */}
             <Text style={[styles.label, { marginTop: 14 }]}>CATEGORY *</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.catScroll}
+            <TouchableOpacity
+              style={[styles.inputContainer, styles.catDropdown]}
+              activeOpacity={0.7}
+              onPress={() => setCatPickerOpen(true)}
             >
-              {categories.map((cat) => (
-                <TouchableOpacity
-                  key={cat.id}
-                  onPress={() => {
-                    setFormData({ ...formData, category: String(cat.id) });
-                    setError('');
-                  }}
-                  style={[
-                    styles.catChip,
-                    formData.category === String(cat.id) && styles.catChipActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.catChipText,
-                      formData.category === String(cat.id) && styles.catChipTextActive,
-                    ]}
-                  >
-                    {cat.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+              <Text style={styles.catDropdownIcon}>🗂️</Text>
+              <Text
+                style={[
+                  styles.catDropdownText,
+                  !formData.category && { color: Colors.textMuted },
+                ]}
+              >
+                {formData.category
+                  ? categories.find((c) => String(c.id) === String(formData.category))?.name
+                  : 'Choose a category'}
+              </Text>
+              <Ionicons name="chevron-down" size={16} color={Colors.textMuted} />
+            </TouchableOpacity>
+
+            <CategoryPicker
+              visible={catPickerOpen}
+              onClose={() => setCatPickerOpen(false)}
+              title="Choose a category"
+              options={categories.map((c) => ({ id: c.id, name: c.name }))}
+              selectedName={
+                formData.category
+                  ? categories.find((c) => String(c.id) === String(formData.category))?.name
+                  : undefined
+              }
+              onSelect={(opt) => {
+                setFormData({ ...formData, category: String(opt.id) });
+                setError('');
+              }}
+            />
 
             {/* Price & Duration */}
             <View style={styles.row}>
@@ -388,18 +396,20 @@ const getStyles = () =>
     minHeight: 44,
   },
   input: { flex: 1, paddingHorizontal: 8, paddingVertical: 10, fontSize: 14, color: Colors.text },
-  catScroll: { gap: 8, paddingBottom: 4 },
-  catChip: {
-    backgroundColor: Colors.surfaceDark,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
+  catDropdown: {
+    marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  catChipActive: { backgroundColor: Colors.blue, borderColor: Colors.blueLight },
-  catChipText: { fontSize: 12, color: Colors.textSecondary, fontWeight: '600' },
-  catChipTextActive: { color: '#fff' },
+  catDropdownIcon: { fontSize: 15, paddingLeft: 4 },
+  catDropdownText: {
+    flex: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    fontSize: 14,
+    color: Colors.text,
+    fontWeight: '600',
+  },
   row: { flexDirection: 'row', gap: 12, marginTop: 14 },
   rowItem: {},
   toggleBox: {

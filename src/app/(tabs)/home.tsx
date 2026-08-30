@@ -17,6 +17,7 @@ import API from '../../lib/api';
 import { Colors, getCategoryIcon, getInitials, formatPrice } from '../../constants/theme';
 import RemoteImage from '../../components/RemoteImage';
 import VerifiedBadge from '../../components/VerifiedBadge';
+import CategoryPicker from '../../components/CategoryPicker';
 
 export default function HomeScreen() {
   const styles = getStyles();
@@ -29,6 +30,7 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [catPickerOpen, setCatPickerOpen] = useState(false);
   const [searchTimer, setSearchTimer] = useState<any>(null);
   const [city, setCity] = useState('');
   const [ordering, setOrdering] = useState('newest');
@@ -220,30 +222,31 @@ export default function HomeScreen() {
               </View>
             </View>
 
-            {/* CATEGORY FILTER PILLS */}
+            {/* CATEGORY FILTER */}
             <View style={styles.filterSection}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillScroll}>
-                <TouchableOpacity
-                  onPress={() => setSelectedCategory('All')}
-                  style={[styles.pill, selectedCategory === 'All' && styles.pillActive]}
-                >
-                  <Text style={[styles.pillText, selectedCategory === 'All' && styles.pillTextActive]}>
-                    🏠 All Services
-                  </Text>
-                </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.catFilterButton}
+                activeOpacity={0.7}
+                onPress={() => setCatPickerOpen(true)}
+              >
+                <Ionicons name="grid-outline" size={16} color={Colors.textSecondary} />
+                <Text style={styles.catFilterButtonText}>
+                  Category: {selectedCategory}
+                </Text>
+                <Ionicons name="chevron-down" size={16} color={Colors.textMuted} />
+              </TouchableOpacity>
 
-                {categories.map((cat: any) => (
-                  <TouchableOpacity
-                    key={cat.id}
-                    onPress={() => setSelectedCategory(cat.name)}
-                    style={[styles.pill, selectedCategory === cat.name && styles.pillActive]}
-                  >
-                    <Text style={[styles.pillText, selectedCategory === cat.name && styles.pillTextActive]}>
-                      {getCategoryIcon(cat.name)} {cat.name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
+              <CategoryPicker
+                visible={catPickerOpen}
+                onClose={() => setCatPickerOpen(false)}
+                title="Filter by category"
+                options={[
+                  { id: 'All', name: 'All' },
+                  ...categories.map((c) => ({ id: c.id, name: c.name })),
+                ]}
+                selectedName={selectedCategory}
+                onSelect={(opt) => setSelectedCategory(opt.name)}
+              />
             </View>
 
             {/* SERVICES HEADER */}
@@ -559,29 +562,22 @@ const getStyles = () =>
     backgroundColor: Colors.surfaceDark,
     paddingVertical: 10,
   },
-  pillScroll: {
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  pill: {
+  catFilterButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: Colors.surface,
     borderColor: Colors.border,
     borderWidth: 1,
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 11,
     borderRadius: 12,
+    gap: 8,
   },
-  pillActive: {
-    backgroundColor: Colors.blue,
-    borderColor: Colors.blueLight,
-  },
-  pillText: {
-    color: Colors.textSecondary,
-    fontSize: 12,
+  catFilterButtonText: {
+    flex: 1,
+    color: Colors.text,
+    fontSize: 13,
     fontWeight: '600',
-  },
-  pillTextActive: {
-    color: '#ffffff',
   },
   section: {
     padding: 20,
