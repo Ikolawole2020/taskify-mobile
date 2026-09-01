@@ -96,7 +96,11 @@ export default function ServiceDetailScreen() {
         }
       }
     } catch (error: any) {
-      Alert.alert('Booking Failed', getApiErrorMessage(error, 'Failed to create booking. Please try again.'));
+      let msg = getApiErrorMessage(error, 'Failed to create booking. Please try again.');
+      if (/provider.*not verified|provider.*verified|valid pk/i.test(msg)) {
+        msg = 'This provider is not verified yet. Please try another provider.';
+      }
+      Alert.alert('Booking Failed', msg);
     } finally {
       setBookingLoading(false);
     }

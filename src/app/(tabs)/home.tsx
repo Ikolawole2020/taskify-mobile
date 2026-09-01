@@ -293,6 +293,11 @@ export default function HomeScreen() {
               <View style={styles.catBadge}>
                 <Text style={styles.catBadgeText}>{item.category?.name || 'General'}</Text>
               </View>
+              {item.provider && item.provider.is_verified === false && (
+                <View style={styles.notVerifiedBadge}>
+                  <Text style={styles.notVerifiedBadgeText}>⏳ Not Verified</Text>
+                </View>
+              )}
             </View>
 
             <View style={styles.serviceContent}>
@@ -377,6 +382,11 @@ export default function HomeScreen() {
                           {provider.user?.username || 'Provider'}
                         </Text>
                         {provider.is_verified && <VerifiedBadge />}
+                        {!provider.is_verified && (
+                          <Text style={styles.providerNotVerified} numberOfLines={1}>
+                            (Not Verified)
+                          </Text>
+                        )}
                       </View>
                       <Text style={styles.providerCity}>📍 {provider.city || 'Lagos'}</Text>
                     </View>
@@ -670,6 +680,20 @@ const getStyles = () =>
     fontSize: 10,
     fontWeight: '600',
   },
+  notVerifiedBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    backgroundColor: 'rgba(245, 158, 11, 0.92)',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  notVerifiedBadgeText: {
+    color: '#1e1e1e',
+    fontSize: 10,
+    fontWeight: '700',
+  },
   serviceContent: {
     padding: 14,
   },
@@ -783,6 +807,11 @@ const getStyles = () =>
     color: Colors.text,
     fontWeight: 'bold',
     fontSize: 14,
+  },
+  providerNotVerified: {
+    color: Colors.amber,
+    fontSize: 10,
+    fontWeight: '600',
   },
   providerCity: {
     color: Colors.textSecondary,
