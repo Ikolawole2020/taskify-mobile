@@ -616,7 +616,7 @@ const getStyles = () =>
   },
   scrollContent: {
     padding: 20,
-    paddingBottom: 40,
+    paddingBottom: 120,
   },
   headerRow: {
     flexDirection: 'row',
