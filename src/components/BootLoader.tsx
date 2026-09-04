@@ -191,6 +191,13 @@ const styles = StyleSheet.create({
     height: 10,
     borderRadius: 5,
     backgroundColor: '#F97316',
+    top: 2,
+    left: '50%',
+    marginLeft: -5,
+    shadowColor: '#F97316',
+    shadowOpacity: 1,
+    shadowRadius: 8,
+    elevation: 6,
   },
   name: {
     fontSize: 34,
