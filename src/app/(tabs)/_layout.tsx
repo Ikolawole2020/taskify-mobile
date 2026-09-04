@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { View, StyleSheet, ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/auth';
 import { useNotifications } from '../../lib/notifications';
 import { Colors } from '../../constants/theme';
@@ -38,6 +39,7 @@ function TabIcon({
 
 export default function TabLayout() {
   const styles = getStyles();
+  const insets = useSafeAreaInsets();
   const { user, loading } = useAuth();
   const { unreadCount } = useNotifications();
 
@@ -46,6 +48,8 @@ export default function TabLayout() {
   const isProvider = user?.role === 'PROVIDER';
   const barStyle = {
     ...styles.tabBar,
+    height: 58 + insets.bottom,
+    paddingBottom: Math.max(insets.bottom, 6),
     ...(isProvider ? styles.providerBar : styles.customerBar),
   };
 
@@ -115,19 +119,19 @@ const getStyles = () =>
   StyleSheet.create({
   tabBar: {
     position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 16,
-    height: 64,
-    borderRadius: 24,
-    borderTopWidth: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 60,
+    borderRadius: 0,
+    borderTopWidth: StyleSheet.hairlineWidth,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
     elevation: 12,
-    paddingTop: 8,
-    paddingBottom: 8,
+    paddingTop: 6,
+    paddingBottom: 6,
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'center',
