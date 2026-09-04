@@ -6,11 +6,11 @@ import {
   TouchableOpacity,
   SafeAreaView,
   Animated,
-  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../lib/auth';
+import BootLoader from '../components/BootLoader';
 
 export default function LandingScreen() {
   const styles = getStyles();
@@ -44,11 +44,7 @@ export default function LandingScreen() {
   }, [loading, user]);
 
   if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <ActivityIndicator size="large" color="#F97316" />
-      </SafeAreaView>
-    );
+    return <BootLoader />;
   }
 
   return (
