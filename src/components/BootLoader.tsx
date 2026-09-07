@@ -26,15 +26,18 @@ export default function BootLoader() {
     Animated.parallel([
       // spinner
       Animated.loop(
-        Animated.timing(spin, { toValue: 1, duration: 1100, easing: Easing.linear, useNativeDriver: true })
+        Animated.timing(spin, { toValue: 1, duration: 900, easing: Easing.linear, useNativeDriver: true })
       ),
-      // percentage + bar
-      Animated.timing(progress, {
-        toValue: 1,
-        duration: 1250,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: false,
-      }),
+      // percentage + bar — loop 0 -> 1 -> 0 so it never sits static
+      Animated.loop(
+        Animated.timing(progress, {
+          toValue: 1,
+          duration: 1400,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: false,
+        }),
+        { resetBeforeIteration: true }
+      ),
       // logo spring in
       Animated.sequence([
         Animated.timing(logoScale, {
