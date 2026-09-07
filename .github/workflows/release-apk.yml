@@ -1,0 +1,100 @@
+name: Build & Release APK
+
+# The professional distribution flow:
+#   1) Built on EAS (cloud, no local toolchain needed)
+#   2) APK downloaded from the EAS artifact
+#   3) Attached to a GitHub Release with download + install links
+#   4) Produces a permanent, direct-download URL for users (no Expo login)
+
+on:
+  push:
+    tags:
+      - 'v*'        # triggered by: git tag v1.0.0 && git push origin v1.0.0
+  workflow_dispatch: # or any time from the Actions tab (uses version below)
+    inputs:
+      version:
+        description: 'Release version (e.g. 1.1.0)'
+        required: true
+        default: '1.1.0'
+
+concurrency:
+  group: apk-release
+  cancel-in-progress: true
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install EAS CLI
+        run: npm install -g eas-cli@latest
+
+      - name: Determine version + tag
+        id: version
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${GITHUB_REF##*/}"
+            echo "version=${TAG#v}"  >> "$GITHUB_OUTPUT"
+            echo "tag=${TAG}"        >> "$GITHUB_OUTPUT"
+            echo "prerelease=false"  >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+            echo "tag=v${{ github.event.inputs.version }}"   >> "$GITHUB_OUTPUT"
+            echo "prerelease=true"   >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install deps
+        run: npm ci || npm install
+
+      - name: Build APK on EAS
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          npx eas build --platform android --profile preview --non-interactive
+          # --non-interactive = fail if not logged in (so a missing EXPO_TOKEN errors loudly)
+
+      - name: Fetch build id + download APK
+        id: download
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          # Grab the most recent FINISHED android build
+          BUILD_INFO=$(npx eas build:list --platform android --limit 1 --json 2>/dev/null)
+          BUILD_ID=$(echo "$BUILD_INFO" | grep -oE '"id": "[^"]+"' | head -1 | sed -E 's/.*"id": "([^"]+)".*/\1/')
+          echo "build-id=${BUILD_ID}" >> "$GITHUB_OUTPUT"
+          npx eas build:download "$BUILD_ID" --platform android
+          APK=$(find . -maxdepth 3 -name '*.apk' | head -1)
+          if [ -z "$APK" ]; then
+            echo "::error::No APK found after build:download"
+            exit 1
+          fi
+          echo "apk-path=${APK}" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: BookNfix v${{ steps.version.outputs.version }}
+          body: |
+            ## 📲 Install BookNfix
+            Download the **.apk** below and install it on your Android phone.
+            > On Android: you may need to allow "Install from unknown sources".
+
+            **🔗 Direct download (no login):** the `BookNfix-*.apk` asset on this release.
+
+            ✨ Ship another build anytime by creating a `vX.Y.Z` tag.
+          files: ${{ steps.download.outputs.apk-path }}
+          prerelease: ${{ steps.version.outputs.prerelease }}
+          draft: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
