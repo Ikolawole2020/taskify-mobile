@@ -60,17 +60,28 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          npx eas build --platform android --profile preview --non-interactive
           # --non-interactive = fail if not logged in (so a missing EXPO_TOKEN errors loudly)
+          npx eas build --platform android --profile preview --non-interactive 2>&1 | tee eas-build.log
 
       - name: Fetch build id + download APK
         id: download
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          # Grab the most recent FINISHED android build
-          BUILD_INFO=$(npx eas build:list --platform android --limit 1 --json 2>/dev/null)
-          BUILD_ID=$(echo "$BUILD_INFO" | grep -oE '"id": "[^"]+"' | head -1 | sed -E 's/.*"id": "([^"]+)".*/\1/')
+          # Generic fallback: latest FINISHED android build (in case log parsing misses).
+          # Prefer the build we just kicked off, from its URL: .../builds/<uuid>
+          BUILD_ID=""
+          if grep -qE '/builds/[0-9a-fA-F-]{36}' eas-build.log; then
+            BUILD_ID=$(grep -oE '/builds/[0-9a-fA-F-]{36}' eas-build.log | head -1 | sed -E 's#.*/builds/##')
+          fi
+          if [ -z "$BUILD_ID" ]; then
+            BUILD_INFO=$(npx eas build:list --platform android --limit 1 --json 2>/dev/null)
+            BUILD_ID=$(echo "$BUILD_INFO" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d[0]['id'] if d else '')")
+          fi
+          if [ -z "$BUILD_ID" ]; then
+            echo "::error::Could not determine build id"
+            exit 1
+          fi
           echo "build-id=${BUILD_ID}" >> "$GITHUB_OUTPUT"
           npx eas build:download "$BUILD_ID" --platform android
           APK=$(find . -maxdepth 3 -name '*.apk' | head -1)
