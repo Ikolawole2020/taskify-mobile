@@ -88,7 +88,7 @@ export default function BootLoader() {
         {/* logo in the mask center */}
         <View style={styles.ringMask}>
           <Animated.Image
-            source={require('../assets/images/splash-icon.png')}
+            source={require('../../assets/images/splash-icon.png')}
             style={[styles.logo, { transform: [{ scale: logoScale }, { rotate: logoRot }] }]}
             resizeMode="contain"
           />
