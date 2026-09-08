@@ -225,7 +225,7 @@ export default function BookingDetailScreen() {
             </TouchableOpacity>
           )}
 
-          {booking.chat_room && (
+          {booking.chat_room && paymentStatus === 'PAID' && (
             <TouchableOpacity
               style={[styles.actionBtn, { backgroundColor: Colors.blue }]}
               onPress={() =>
@@ -238,6 +238,14 @@ export default function BookingDetailScreen() {
               <Ionicons name="chatbubble-ellipses-outline" size={16} color="#fff" />
               <Text style={styles.actionBtnText}>Open Chat</Text>
             </TouchableOpacity>
+          )}
+          {booking.chat_room && paymentStatus !== 'PAID' && (
+            <View style={styles.lockNoteBox}>
+              <Ionicons name="lock-closed" size={13} color={Colors.textMuted} />
+              <Text style={styles.lockNoteText}>
+                Chat unlocks after payment is confirmed
+              </Text>
+            </View>
           )}
 
           {['PENDING', 'ACCEPTED'].includes(booking.status) && (
@@ -335,6 +343,14 @@ const getStyles = () =>
       borderRadius: 12,
       paddingVertical: 14,
     },
+    lockNoteBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      marginTop: 4,
+    },
+    lockNoteText: { fontSize: 12, color: Colors.textMuted, fontStyle: 'italic' },
     actionBtnOutline: {
       flexDirection: 'row',
       alignItems: 'center',

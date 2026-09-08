@@ -234,7 +234,7 @@ export default function BookingsScreen() {
         </View>
 
         {/* Chat Button */}
-        {item.chat_room && (
+        {item.chat_room && item.can_chat && (
           <TouchableOpacity
             style={styles.chatBtn}
             onPress={() =>
@@ -247,6 +247,14 @@ export default function BookingsScreen() {
             <Ionicons name="chatbubble-ellipses-outline" size={14} color={Colors.blueLight} />
             <Text style={styles.chatBtnText}>Open Chat</Text>
           </TouchableOpacity>
+        )}
+        {item.chat_room && !item.can_chat && (
+          <View style={styles.lockNoteBox}>
+            <Ionicons name="lock-closed" size={13} color={Colors.textMuted} />
+            <Text style={styles.lockNoteText}>
+              Chat unlocks after payment is confirmed
+            </Text>
+          </View>
         )}
 
         {/* Provider Actions */}
@@ -622,6 +630,14 @@ const getStyles = () =>
     marginTop: 8,
   },
   chatBtnText: { color: Colors.blueLight, fontSize: 11, fontWeight: '700' },
+  lockNoteBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    alignSelf: 'flex-start',
+    marginTop: 8,
+  },
+  lockNoteText: { color: Colors.textMuted, fontSize: 10, fontStyle: 'italic' },
   actionRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
   actionBtn: {
     flex: 1,

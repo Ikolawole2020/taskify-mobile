@@ -26,6 +26,7 @@ export default function ChatScreen() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [input, setInput] = useState('');
+  const [canChat, setCanChat] = useState<boolean | null>(null);
   const listRef = useRef<FlatList>(null);
 
   const fetchMessages = async () => {
@@ -55,14 +56,29 @@ export default function ChatScreen() {
     }
   };
 
+  // Whether the current user may chat here (payment must be confirmed first).
+  const fetchRoomAccess = async () => {
+    try {
+      const res = await API.get(`chat-rooms/${Number(roomId)}/`);
+      setCanChat(!!res.data.can_chat);
+    } catch (error) {
+      setCanChat(false);
+    }
+  };
+
   useEffect(() => {
-    if (roomId) fetchMessages();
+    if (roomId) fetchRoomAccess();
   }, [roomId]);
 
-  const handleSend = async () => {
-    if (!input.trim()) return;
+  // Only load messages once we've confirmed the room is unlocked.
+  useEffect(() => {
+    if (canChat === true) fetchMessages();
+  }, [roomId, canChat]);
 
-        setSending(true);
+  const handleSend = async () => {
+    if (canChat !== true || !input.trim()) return;
+
+    setSending(true);
     try {
       await API.post('messages/', {
         room: Number(roomId),
@@ -125,7 +141,17 @@ export default function ChatScreen() {
       </View>
 
       {/* Messages */}
-      {loading ? (
+      {canChat === false ? (
+        <View style={styles.emptyBox}>
+          <View style={styles.emptyIcon}>
+            <Ionicons name="lock-closed" size={36} color={Colors.textMuted} />
+          </View>
+          <Text style={styles.emptyTitle}>Chat locked</Text>
+          <Text style={styles.emptySubtitle}>
+            Messaging with this provider unlocks once your payment is confirmed.
+          </Text>
+        </View>
+      ) : loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={Colors.primary} />
         </View>
@@ -150,28 +176,31 @@ export default function ChatScreen() {
       )}
 
       {/* Input Bar */}
-      <View style={styles.inputBar}>
-        <TextInput
-          style={styles.input}
-          placeholder="Type a message..."
-          placeholderTextColor={Colors.textMuted}
-          value={input}
-          onChangeText={setInput}
-          multiline
-          maxLength={500}
-        />
-        <TouchableOpacity
-          style={[styles.sendButton, (!input.trim() || sending) && styles.sendButtonDisabled]}
-          onPress={handleSend}
-          disabled={!input.trim() || sending}
-        >
-          {sending ? (
-            <ActivityIndicator color="#fff" size="small" />
-          ) : (
-            <Ionicons name="send" size={18} color="#fff" />
-          )}
-        </TouchableOpacity>
-      </View>
+      {canChat !== false && (
+        <View style={styles.inputBar}>
+          <TextInput
+            style={styles.input}
+            placeholder="Type a message..."
+            placeholderTextColor={Colors.textMuted}
+            value={input}
+            onChangeText={setInput}
+            multiline
+            maxLength={500}
+            editable={canChat === true}
+          />
+          <TouchableOpacity
+            style={[styles.sendButton, (canChat !== true || !input.trim() || sending) && styles.sendButtonDisabled]}
+            onPress={handleSend}
+            disabled={canChat !== true || !input.trim() || sending}
+          >
+            {sending ? (
+              <ActivityIndicator color="#fff" size="small" />
+            ) : (
+              <Ionicons name="send" size={18} color="#fff" />
+            )}
+          </TouchableOpacity>
+        </View>
+      )}
     </KeyboardAvoidingView>
   );
 }
