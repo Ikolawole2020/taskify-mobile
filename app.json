@@ -20,8 +20,9 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.bosstaj07.mobile",
       "permissions": [
+        "ACCESS_COARSE_LOCATION",
         "INTERNET",
-        "INTERNET"
+        "ACCESS_FINE_LOCATION"
       ]
     },
     "web": {
@@ -36,6 +37,12 @@
           "backgroundColor": "#fefefe",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 120
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow BookNfix to use your location to show nearby providers and track active jobs."
         }
       ]
     ],
