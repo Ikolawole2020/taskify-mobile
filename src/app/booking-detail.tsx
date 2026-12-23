@@ -268,24 +268,32 @@ export default function BookingDetailScreen() {
           {/* Open Chat - locked until payment confirmed, locked again after completion */}
           {booking.chat_room && (
             <View style={styles.lockNoteBox}>
-              {paymentStatus === 'CONFIRMED' && (
-                <Ionicons name="chatbubble-ellipses-outline" size={13} color={Colors.primary} />
-                <Text style={{ fontSize: 12, color: Colors.textSecondary, fontStyle: 'italic' }}>
-                  Chat unlocked — Payment confirmed
-                </Text>
-              )}
-              {paymentStatus !== 'CONFIRMED' && (
-                <Ionicons name="lock-closed" size={13} color={Colors.textMuted} />
-                <Text style={styles.lockNoteText}>
-                  Chat unlocks after payment is confirmed
-                </Text>
-              )}
-              {paymentStatus === 'COMPLETED' && (
-                <Ionicons name="lock-closed" size={13} color={Colors.rose} />
-                <Text style={{ fontSize: 12, color: Colors.rose, fontStyle: 'italic' }}>
-                  Chat locked — Job completed
-                </Text>
-              )}
+              <View style={styles.chatStatusWrapper}>
+                {paymentStatus === 'CONFIRMED' && (
+                  <>
+                    <Ionicons name="chatbubble-ellipses-outline" size={13} color={Colors.primary} />
+                    <Text style={{ fontSize: 12, color: Colors.textSecondary, fontStyle: 'italic' }}>
+                      Chat unlocked — Payment confirmed
+                    </Text>
+                  </>
+                )}
+                {paymentStatus !== 'CONFIRMED' && (
+                  <>
+                    <Ionicons name="lock-closed" size={13} color={Colors.textMuted} />
+                    <Text style={styles.lockNoteText}>
+                      Chat unlocks after payment is confirmed
+                    </Text>
+                  </>
+                )}
+                {paymentStatus === 'COMPLETED' && (
+                  <>
+                    <Ionicons name="lock-closed" size={13} color={Colors.rose} />
+                    <Text style={{ fontSize: 12, color: Colors.rose, fontStyle: 'italic' }}>
+                      Chat locked — Job completed
+                    </Text>
+                  </>
+                )}
+              </View>
             </View>
           )}
 
