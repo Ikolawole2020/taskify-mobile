@@ -19,11 +19,7 @@ import {
   getCategoryIcon,
   getInitials,
   formatPrice,
-  Spacing,
   Radius,
-  statusColors,
-  chatStatus,
-  paymentStatusLabels,
   actionButtonStyles,
 } from '../constants/theme';
 import RemoteImage from '../components/RemoteImage';
