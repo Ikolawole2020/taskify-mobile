@@ -20,7 +20,7 @@ import {
   formatPrice,
   getDistanceKm,
   chatStatus,
-} from '../../constants/theme';
+} from '../constants/theme';
 
 export default function CustomerLocationScreen() {
   const router = useRouter();

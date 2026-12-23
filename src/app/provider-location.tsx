@@ -21,7 +21,7 @@ import {
   formatPrice,
   getDistanceKm,
   chatStatus,
-} from '../../constants/theme';
+} from '../constants/theme';
 
 export default function ProviderLocationScreen() {
   const styles = getStyles();
