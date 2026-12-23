@@ -14,7 +14,23 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import API from '../../lib/api';
-import { Colors, getCategoryIcon, getInitials, formatPrice } from '../../constants/theme';
+import {
+  Colors,
+  getCategoryIcon,
+  getInitials,
+  formatPrice,
+  Spacing,
+  Radius,
+  Shadow,
+  NavItem,
+  Toast,
+  formatCoordinates,
+  getDistanceKm,
+  statusColors,
+  chatStatus,
+  paymentStatusLabels,
+  actionButtonStyles,
+} from '../../constants/theme';
 import RemoteImage from '../../components/RemoteImage';
 import VerifiedBadge from '../../components/VerifiedBadge';
 import CategoryPicker from '../../components/CategoryPicker';
@@ -427,7 +443,7 @@ const getStyles = () =>
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: Spacing.lg,
     paddingTop: 12,
     paddingBottom: 8,
   },
@@ -445,7 +461,7 @@ const getStyles = () =>
   notifButton: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -465,7 +481,7 @@ const getStyles = () =>
     paddingBottom: 30,
   },
   heroSection: {
-    padding: 20,
+    padding: Spacing.lg,
     alignItems: 'center',
   },
   badge: {
@@ -474,7 +490,7 @@ const getStyles = () =>
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 20,
+    borderRadius: Radius.xl,
     marginBottom: 14,
   },
   badgeText: {
@@ -506,7 +522,7 @@ const getStyles = () =>
     backgroundColor: Colors.surface,
     borderColor: Colors.border,
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: Radius.lg,
     width: '100%',
     height: 48,
     paddingHorizontal: 14,
@@ -531,7 +547,7 @@ const getStyles = () =>
   sortChip: {
     paddingHorizontal: 10,
     paddingVertical: 7,
-    borderRadius: 10,
+    borderRadius: Radius.md,
     backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -580,7 +596,7 @@ const getStyles = () =>
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 11,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     gap: 8,
   },
   catFilterButtonText: {
@@ -590,7 +606,7 @@ const getStyles = () =>
     fontWeight: '600',
   },
   section: {
-    padding: 20,
+    padding: Spacing.lg,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -614,7 +630,7 @@ const getStyles = () =>
     backgroundColor: Colors.surface,
     borderColor: Colors.border,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
@@ -631,7 +647,7 @@ const getStyles = () =>
     backgroundColor: Colors.surface,
     borderColor: Colors.border,
     borderWidth: 1,
-    borderRadius: 20,
+    borderRadius: Radius.lg,
     padding: 30,
     alignItems: 'center',
     marginHorizontal: 20,
@@ -652,7 +668,7 @@ const getStyles = () =>
     backgroundColor: Colors.surface,
     borderColor: Colors.border,
     borderWidth: 1,
-    borderRadius: 20,
+    borderRadius: Radius.lg,
     overflow: 'hidden',
     marginHorizontal: 20,
     marginBottom: 16,
@@ -673,7 +689,7 @@ const getStyles = () =>
     borderWidth: 1,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 10,
+    borderRadius: Radius.sm,
   },
   catBadgeText: {
     color: '#ffffff',
@@ -685,7 +701,7 @@ const getStyles = () =>
     top: 10,
     right: 10,
     backgroundColor: 'rgba(245, 158, 11, 0.92)',
-    borderRadius: 10,
+    borderRadius: Radius.sm,
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
@@ -695,7 +711,7 @@ const getStyles = () =>
     fontWeight: '700',
   },
   serviceContent: {
-    padding: 14,
+    padding: Spacing.md,
   },
   serviceTitle: {
     fontSize: 15,
@@ -731,15 +747,15 @@ const getStyles = () =>
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(249, 115, 22, 0.15)',
-    borderColor: 'rgba(249, 115, 22, 0.35)',
+    backgroundColor: actionButtonStyles.accept.background,
+    borderColor: actionButtonStyles.accept.borderColor,
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 10,
+    borderRadius: Radius.md,
   },
   bookButtonText: {
-    color: Colors.primary,
+    color: actionButtonStyles.accept.color,
     fontSize: 11,
     fontWeight: 'bold',
   },
@@ -754,14 +770,14 @@ const getStyles = () =>
     backgroundColor: Colors.surface,
     borderColor: Colors.border,
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: Radius.md,
     padding: 10,
     alignItems: 'center',
   },
   catTileIcon: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     backgroundColor: 'rgba(37, 99, 235, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -783,13 +799,13 @@ const getStyles = () =>
     backgroundColor: Colors.surface,
     borderColor: Colors.border,
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: Radius.lg,
     padding: 14,
   },
   providerAvatar: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     backgroundColor: Colors.blue,
     alignItems: 'center',
     justifyContent: 'center',
@@ -825,7 +841,7 @@ const getStyles = () =>
     backgroundColor: 'rgba(251, 191, 36, 0.1)',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: Radius.md,
   },
   ratingText: {
     color: Colors.amber,
@@ -833,7 +849,7 @@ const getStyles = () =>
     fontSize: 12,
   },
   footer: {
-    padding: 20,
+    padding: Spacing.lg,
     alignItems: 'center',
     borderTopWidth: 1,
     borderTopColor: Colors.borderLight,

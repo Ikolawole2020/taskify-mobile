@@ -12,7 +12,15 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import API from '../../lib/api';
 import { useNotifications } from '../../lib/notifications';
-import { Colors, formatDateTime } from '../../constants/theme';
+import {
+  Colors,
+  formatDateTime,
+  Spacing,
+  Radius,
+  Toast,
+  chatStatus,
+  paymentStatusLabels,
+} from '../../constants/theme';
 
 export default function InboxScreen() {
   const styles = getStyles();
@@ -180,7 +188,7 @@ const getStyles = () =>
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 12,
+    borderRadius: Radius.md,
   },
   markAllText: { color: Colors.blueLight, fontSize: 11, fontWeight: '700' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
@@ -205,7 +213,7 @@ const getStyles = () =>
     backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: 16,
+    borderRadius: Radius.lg,
     padding: 14,
   },
   notifCardUnread: {
@@ -233,7 +241,7 @@ const getStyles = () =>
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: Colors.blueLight,
+    backgroundColor: Colors.primary,
     marginLeft: 8,
     marginTop: 4,
   },

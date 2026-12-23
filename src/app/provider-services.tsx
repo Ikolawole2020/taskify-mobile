@@ -14,7 +14,17 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import API, { tokenStorage, getApiErrorMessage } from '../lib/api';
-import { Colors, formatPrice } from '../constants/theme';
+import {
+  Colors,
+  formatPrice,
+  Spacing,
+  Radius,
+  Shadow,
+  statusColors,
+  chatStatus,
+  paymentStatusLabels,
+  actionButtonStyles,
+} from '../constants/theme';
 
 export default function ProviderServicesScreen() {
   const styles = getStyles();

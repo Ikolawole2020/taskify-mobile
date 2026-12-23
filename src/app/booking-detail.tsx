@@ -12,7 +12,16 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import API, { getApiErrorMessage } from '../lib/api';
-import { Colors, formatPrice, formatDate } from '../constants/theme';
+import {
+  Colors,
+  formatPrice,
+  formatDate,
+  Spacing,
+  Radius,
+  statusColors,
+  chatStatus,
+  paymentStatusLabels,
+} from '../constants/theme';
 import { useAuth } from '../lib/auth';
 
 export default function BookingDetailScreen() {
@@ -166,8 +175,8 @@ export default function BookingDetailScreen() {
             {booking.status.replace('_', ' ')}
           </Text>
           {isCustomer && (
-            <Text style={[styles.paymentChip, { color: paymentStatus === 'PAID' ? Colors.emerald : Colors.amber }]}>
-              {paymentStatus === 'PAID' ? '● PAID (escrow held)' : '● PAYMENT PENDING'}
+            <Text style={[styles.paymentChip, { color: paymentStatus === 'CONFIRMED' ? Colors.emerald : Colors.amber }]}>
+              {paymentStatus === 'CONFIRMED' ? '● Payment Confirmed' : '● Payment Pending'}
             </Text>
           )}
         </View>
@@ -219,9 +228,9 @@ export default function BookingDetailScreen() {
 
         <View style={styles.actions}>
           {/* Customer: Pay Now */}
-          {isCustomer && paymentStatus !== 'PAID' && booking.status !== 'CANCELLED' && (
+          {isCustomer && paymentStatus !== 'CONFIRMED' && booking.status !== 'CANCELLED' && (
             <TouchableOpacity
-              style={[styles.actionBtn, { backgroundColor: Colors.emerald }]}
+              style={[styles.actionBtn, { backgroundColor: actionButtonStyles.accept.background }]}
               disabled={paying}
               onPress={startPayment}
             >
@@ -241,7 +250,7 @@ export default function BookingDetailScreen() {
           {/* Customer: Confirm Completion (releases escrow) */}
           {isCustomer && booking.status === 'AWAITING_CONFIRMATION' && (
             <TouchableOpacity
-              style={[styles.actionBtn, { backgroundColor: Colors.blue }]}
+              style={[styles.actionBtn, { backgroundColor: actionButtonStyles.complete.background }]}
               disabled={acting}
               onPress={() => doAction('confirm-completion', 'Completion confirmed. The provider has been paid.')}
             >
@@ -256,32 +265,33 @@ export default function BookingDetailScreen() {
             </TouchableOpacity>
           )}
 
-          {booking.chat_room && paymentStatus === 'PAID' && (
-            <TouchableOpacity
-              style={[styles.actionBtn, { backgroundColor: Colors.blue }]}
-              onPress={() =>
-                router.push({
-                  pathname: '/chat' as any,
-                  params: { roomId: booking.chat_room.toString(), bookingTitle: booking.title },
-                })
-              }
-            >
-              <Ionicons name="chatbubble-ellipses-outline" size={16} color="#fff" />
-              <Text style={styles.actionBtnText}>Open Chat</Text>
-            </TouchableOpacity>
-          )}
-          {booking.chat_room && paymentStatus !== 'PAID' && (
+          {/* Open Chat - locked until payment confirmed, locked again after completion */}
+          {booking.chat_room && (
             <View style={styles.lockNoteBox}>
-              <Ionicons name="lock-closed" size={13} color={Colors.textMuted} />
-              <Text style={styles.lockNoteText}>
-                Chat unlocks after payment is confirmed
-              </Text>
+              {paymentStatus === 'CONFIRMED' && (
+                <Ionicons name="chatbubble-ellipses-outline" size={13} color={Colors.primary} />
+                <Text style={{ fontSize: 12, color: Colors.textSecondary, fontStyle: 'italic' }}>
+                  Chat unlocked — Payment confirmed
+                </Text>
+              )}
+              {paymentStatus !== 'CONFIRMED' && (
+                <Ionicons name="lock-closed" size={13} color={Colors.textMuted} />
+                <Text style={styles.lockNoteText}>
+                  Chat unlocks after payment is confirmed
+                </Text>
+              )}
+              {paymentStatus === 'COMPLETED' && (
+                <Ionicons name="lock-closed" size={13} color={Colors.rose} />
+                <Text style={{ fontSize: 12, color: Colors.rose, fontStyle: 'italic' }}>
+                  Chat locked — Job completed
+                </Text>
+              )}
             </View>
           )}
 
           {['PENDING', 'ACCEPTED'].includes(booking.status) && (
             <TouchableOpacity
-              style={[styles.actionBtn, { backgroundColor: Colors.rose }]}
+              style={[styles.actionBtnOutline, { borderColor: Colors.amber }]}
               disabled={acting}
               onPress={() =>
                 doAction('cancel', 'Booking cancelled.', {
@@ -297,6 +307,23 @@ export default function BookingDetailScreen() {
                 <>
                   <Ionicons name="close-circle-outline" size={16} color="#fff" />
                   <Text style={styles.actionBtnText}>Cancel Booking</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
+
+          {booking.status === 'IN_PROGRESS' && (
+            <TouchableOpacity
+              style={[styles.actionBtn, { backgroundColor: actionButtonStyles.complete.background }]}
+              disabled={acting}
+              onPress={() => doAction('complete', 'Mark completion. Provider will be paid after confirmation.', undefined)}
+            >
+              {acting ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <>
+                  <Ionicons name="checkmark-done-outline" size={16} color="#fff" />
+                  <Text style={styles.actionBtnText}>Mark as Complete</Text>
                 </>
               )}
             </TouchableOpacity>
@@ -355,7 +382,7 @@ const getStyles = () =>
       backgroundColor: Colors.surface,
       borderWidth: 1,
       borderColor: Colors.border,
-      borderRadius: 16,
+      borderRadius: Radius.lg,
       padding: 16,
       marginBottom: 14,
     },
@@ -384,6 +411,7 @@ const getStyles = () =>
       gap: 8,
       borderRadius: 12,
       paddingVertical: 14,
+      ...actionButtonStyles.accept,
     },
     lockNoteBox: {
       flexDirection: 'row',
@@ -404,126 +432,126 @@ const getStyles = () =>
       backgroundColor: 'transparent',
     },
     actionBtnText: { color: '#ffffff', fontSize: 14, fontWeight: '700' },
-  // Modal styles
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'flex-end',
-    padding: 16,
-  },
-  modalContent: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 24,
-    padding: 24,
-    paddingBottom: 32,
-    maxHeight: '90%',
-  },
-  modalHandle: {
-    width: 40,
-    height: 4,
-    backgroundColor: Colors.border,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 16,
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: Colors.text,
-    textAlign: 'center',
-    marginBottom: 4,
-  },
-  modalSubtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    marginBottom: 20,
-  },
-  modalAmountBox: {
-    backgroundColor: Colors.surfaceDark,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-    alignItems: 'center',
-  },
-  modalAmountLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 4,
-  },
-  modalAmountValue: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: Colors.emerald,
-  },
-  modalDetailsBox: {
-    backgroundColor: Colors.surfaceDark,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-  },
-  modalDetailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-  modalDetailLabel: {
-    fontSize: 13,
-    color: Colors.textMuted,
-  },
-  modalDetailValue: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.text,
-  },
-  modalReferenceBox: {
-    backgroundColor: Colors.surfaceDark,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-  },
-  modalInstructions: {
-    fontSize: 11,
-    color: Colors.textMuted,
-    textAlign: 'center',
-    marginBottom: 16,
-    lineHeight: 16,
-  },
-  modalConfirmBtn: {
-    backgroundColor: Colors.emerald,
-    borderRadius: 14,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  modalConfirmBtnDisabled: {
-    opacity: 0.6,
-  },
-  modalConfirmBtnText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  modalCancelBtn: {
-    alignItems: 'center',
-  },
-  modalCancelBtnText: {
-    color: Colors.textMuted,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-});
+    // Modal styles
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.6)',
+      justifyContent: 'flex-end',
+      padding: 16,
+    },
+    modalContent: {
+      backgroundColor: Colors.surface,
+      borderWidth: 1,
+      borderColor: Colors.border,
+      borderRadius: 24,
+      padding: 24,
+      paddingBottom: 32,
+      maxHeight: '90%',
+    },
+    modalHandle: {
+      width: 40,
+      height: 4,
+      backgroundColor: Colors.border,
+      borderRadius: 2,
+      alignSelf: 'center',
+      marginBottom: 16,
+    },
+    modalTitle: {
+      fontSize: 20,
+      fontWeight: '800',
+      color: Colors.text,
+      textAlign: 'center',
+      marginBottom: 4,
+    },
+    modalSubtitle: {
+      fontSize: 13,
+      color: Colors.textSecondary,
+      textAlign: 'center',
+      marginBottom: 20,
+    },
+    modalAmountBox: {
+      backgroundColor: Colors.surfaceDark,
+      borderWidth: 1,
+      borderColor: Colors.border,
+      borderRadius: 16,
+      padding: 16,
+      marginBottom: 16,
+      alignItems: 'center',
+    },
+    modalAmountLabel: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: Colors.textMuted,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+      marginBottom: 4,
+    },
+    modalAmountValue: {
+      fontSize: 28,
+      fontWeight: '800',
+      color: Colors.emerald,
+    },
+    modalDetailsBox: {
+      backgroundColor: Colors.surfaceDark,
+      borderWidth: 1,
+      borderColor: Colors.border,
+      borderRadius: 16,
+      padding: 16,
+      marginBottom: 16,
+    },
+    modalDetailRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingVertical: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: Colors.border,
+    },
+    modalDetailLabel: {
+      fontSize: 13,
+      color: Colors.textMuted,
+    },
+    modalDetailValue: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: Colors.text,
+    },
+    modalReferenceBox: {
+      backgroundColor: Colors.surfaceDark,
+      borderWidth: 1,
+      borderColor: Colors.border,
+      borderRadius: 16,
+      padding: 16,
+      marginBottom: 16,
+    },
+    modalInstructions: {
+      fontSize: 11,
+      color: Colors.textMuted,
+      textAlign: 'center',
+      marginBottom: 16,
+      lineHeight: 16,
+    },
+    modalConfirmBtn: {
+      backgroundColor: Colors.emerald,
+      borderRadius: 14,
+      paddingVertical: 14,
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+    modalConfirmBtnDisabled: {
+      opacity: 0.6,
+    },
+    modalConfirmBtnText: {
+      color: '#ffffff',
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    modalCancelBtn: {
+      alignItems: 'center',
+    },
+    modalCancelBtnText: {
+      color: Colors.textMuted,
+      fontSize: 14,
+      fontWeight: '600',
+    },
+  });
