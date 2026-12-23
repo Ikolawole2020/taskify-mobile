@@ -12,8 +12,8 @@ import {
 } from 'react-native';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
-import API from '../../lib/api';
-import { useAuth } from '../../lib/auth';
+import API from '../lib/api';
+import { useAuth } from '../lib/auth';
 import {
   Colors,
   formatCoordinates,
