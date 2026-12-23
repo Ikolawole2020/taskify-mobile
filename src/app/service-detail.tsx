@@ -39,6 +39,22 @@ export default function ServiceDetailScreen() {
     customer_note: '',
   });
 
+  const [paymentModal, setPaymentModal] = useState<{
+    open: boolean;
+    bookingId: number | null;
+    amount: number | string;
+    platformAccount: any;
+    reference: string | null;
+    instructions: string | null;
+  }>({
+    open: false,
+    bookingId: null,
+    amount: 0,
+    platformAccount: null,
+    reference: null,
+    instructions: null,
+  });
+
   useEffect(() => {
     const fetchService = async () => {
       try {
@@ -84,15 +100,22 @@ export default function ServiceDetailScreen() {
       setBookedBookingId(bookingId);
       setBooked(true);
 
-      // Automatically open the Paystack checkout page right away
+      // Show manual payment modal with platform account details
       if (bookingId) {
         try {
           const payRes = await API.post(`payments/initialize/${bookingId}/`);
-          if (payRes.data?.authorization_url) {
-            Linking.openURL(payRes.data.authorization_url);
+          if (payRes.data?.platform_account) {
+            setPaymentModal({
+              open: true,
+              bookingId,
+              amount: payRes.data.amount,
+              platformAccount: payRes.data.platform_account,
+              reference: payRes.data.payment_reference,
+              instructions: payRes.data.instructions,
+            });
           }
         } catch {
-          // Couldn't open payment page — success screen has a retry button
+          // Couldn't load payment details - success screen has retry
         }
       }
     } catch (error: any) {
@@ -150,31 +173,17 @@ export default function ServiceDetailScreen() {
           <View style={styles.successIcon}>
             <Ionicons name="checkmark-circle" size={64} color={Colors.emerald} />
           </View>
-          <Text style={styles.successTitle}>Almost Done! 🔒</Text>
+          <Text style={styles.successTitle}>Booking Requested! ✅</Text>
           <Text style={styles.successSubtitle}>
-            Your booking is in. Complete your payment to confirm it — the Paystack
-            page should have opened. Didn't open? Use the button below.
+            Your booking is confirmed. Now make a bank transfer to the platform account below to activate it.
           </Text>
-          <TouchableOpacity
-            style={styles.successBtn}
-            onPress={async () => {
-              if (!bookedBookingId) return router.replace('/(tabs)/bookings');
-              try {
-                const payRes = await API.post(`payments/initialize/${bookedBookingId}/`);
-                if (payRes.data?.authorization_url) Linking.openURL(payRes.data.authorization_url);
-              } catch (error: any) {
-                Alert.alert('Error', getApiErrorMessage(error, 'Could not open payment page.'));
-              }
-            }}
-          >
-            <Text style={styles.successBtnText}>Open Payment Page</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.successLink}
-            onPress={() => router.replace('/(tabs)/bookings')}
-          >
-            <Text style={styles.successLinkText}>View My Bookings</Text>
-          </TouchableOpacity>
+          {bookedBookingId && (
+            <PaymentSuccessView
+              bookingId={bookedBookingId}
+              setPaymentModal={setPaymentModal}
+              onClose={() => router.replace('/(tabs)/bookings')}
+            />
+          )}
         </View>
       </View>
     );
@@ -376,6 +385,28 @@ export default function ServiceDetailScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+      {/* Payment Modal */}
+      <PaymentModal
+        open={paymentModal.open}
+        onClose={() => setPaymentModal({ ...paymentModal, open: false })}
+        onConfirm={async () => {
+          const { bookingId } = paymentModal;
+          if (!bookingId) return;
+          setPaymentModal({ ...paymentModal, open: false });
+          try {
+            await API.post(`/payments/confirm-manual/${bookingId}/`);
+            Alert.alert('Success', 'Payment submitted for admin verification!');
+            router.replace('/(tabs)/bookings');
+          } catch (error: any) {
+            Alert.alert('Error', getApiErrorMessage(error, 'Failed to submit payment confirmation.'));
+          }
+        }}
+        amount={paymentModal.amount}
+        loading={false}
+        platformAccount={paymentModal.platformAccount}
+        reference={paymentModal.reference}
+        instructions={paymentModal.instructions}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -724,4 +755,331 @@ const getStyles = () =>
     fontSize: 14,
     fontWeight: '700',
   },
+  // Payment success styles
+  paymentSuccessBox: {
+    alignItems: 'center',
+    gap: 16,
+    width: '100%',
+  },
+  paymentInfoBox: {
+    backgroundColor: Colors.surfaceDark,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    borderRadius: 14,
+    padding: 16,
+    width: '100%',
+  },
+  paymentInfoTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.text,
+    marginBottom: 4,
+  },
+  paymentInfoText: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+  },
+  paymentBtn: {
+    backgroundColor: Colors.primary,
+    borderRadius: 14,
+    paddingVertical: 14,
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  paymentBtnDisabled: {
+    opacity: 0.6,
+  },
+  paymentBtnText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  paymentLink: {
+    marginTop: 8,
+  },
+  paymentLinkText: {
+    color: Colors.blueLight,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  // Modal styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'flex-end',
+    padding: 16,
+  },
+  modalContent: {
+    backgroundColor: Colors.surfaceDark,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    borderRadius: 24,
+    padding: 24,
+    paddingBottom: 32,
+    maxHeight: '90%',
+  },
+  modalHandle: {
+    width: 40,
+    height: 4,
+    backgroundColor: Colors.border,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: Colors.text,
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  modalSubtitle: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  modalAmountBox: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    alignItems: 'center',
+  },
+  modalAmountLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  modalAmountValue: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: Colors.emerald,
+  },
+  modalDetailsBox: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+  },
+  modalDetailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+  },
+  modalDetailLabel: {
+    fontSize: 13,
+    color: Colors.textMuted,
+  },
+  modalDetailValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.text,
+  },
+  modalReferenceBox: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+  },
+  modalInstructions: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    textAlign: 'center',
+    marginBottom: 16,
+    lineHeight: 16,
+  },
+  modalConfirmBtn: {
+    backgroundColor: Colors.primary,
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  modalConfirmBtnDisabled: {
+    opacity: 0.6,
+  },
+  modalConfirmBtnText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  modalCancelBtn: {
+    alignItems: 'center',
+  },
+  modalCancelBtnText: {
+    color: Colors.textMuted,
+    fontSize: 14,
+    fontWeight: '600',
+  },
 });
+
+// --- Payment Success View ---
+function PaymentSuccessView({
+  bookingId,
+  setPaymentModal,
+  onClose,
+}: {
+  bookingId: number;
+  setPaymentModal: React.Dispatch<React.SetStateAction<any>>;
+  onClose: () => void;
+}) {
+  const [loading, setLoading] = useState(false);
+
+  const handleOpenPayment = async () => {
+    setLoading(true);
+    try {
+      const payRes = await API.post(`payments/initialize/${bookingId}/`);
+      if (payRes.data?.platform_account) {
+        setPaymentModal({
+          open: true,
+          bookingId,
+          amount: payRes.data.amount,
+          platformAccount: payRes.data.platform_account,
+          reference: payRes.data.payment_reference,
+          instructions: payRes.data.instructions,
+        });
+      }
+    } catch (error: any) {
+      Alert.alert('Error', getApiErrorMessage(error, 'Could not load payment details.'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <View style={styles.paymentSuccessBox}>
+      <View style={styles.paymentInfoBox}>
+        <Text style={styles.paymentInfoTitle}>Payment Details</Text>
+        <Text style={styles.paymentInfoText}>
+          Transfer the amount below to the platform account, then tap "I've Paid"
+        </Text>
+      </View>
+      <TouchableOpacity
+        style={[styles.paymentBtn, loading && styles.paymentBtnDisabled]}
+        onPress={handleOpenPayment}
+        disabled={loading}
+        activeOpacity={0.85}
+      >
+        {loading ? (
+          <ActivityIndicator color="#ffffff" />
+        ) : (
+          <Text style={styles.paymentBtnText}>View Payment Details</Text>
+        )}
+      </TouchableOpacity>
+      <TouchableOpacity style={styles.paymentLink} onPress={onClose}>
+        <Text style={styles.paymentLinkText}>View My Bookings</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+// --- Manual Payment Modal ---
+function PaymentModal({
+  open,
+  onClose,
+  onConfirm,
+  amount,
+  loading = false,
+  platformAccount = null,
+  reference = null,
+  instructions = null,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  amount: number | string;
+  loading?: boolean;
+  platformAccount?: any;
+  reference?: string | null;
+  instructions?: string | null;
+}) {
+  const [bankName, setBankName] = useState('Guaranty Trust Bank');
+  const [accountNumber, setAccountNumber] = useState('0123456789');
+  const [accountName, setAccountName] = useState('Taskify Platform');
+
+  useEffect(() => {
+    if (!open) return;
+    if (platformAccount) {
+      setBankName(platformAccount.bank_name || 'Guaranty Trust Bank');
+      setAccountNumber(platformAccount.account_number || '0123456789');
+      setAccountName(platformAccount.account_name || 'Taskify Platform');
+    }
+  }, [open, platformAccount]);
+
+  if (!open) return null;
+
+  const formatPrice = (n: number | string) => {
+    const num = Number(n) || 0;
+    return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(num);
+  };
+
+  return (
+    <View style={styles.modalOverlay} onStartShouldSetResponder={() => true}>
+      <View style={styles.modalContent} onStartShouldSetResponder={() => true}>
+        <View style={styles.modalHandle} />
+        <Text style={styles.modalTitle}>Make Payment</Text>
+        <Text style={styles.modalSubtitle}>Transfer the exact amount to the account below, then confirm.</Text>
+        <View style={styles.modalAmountBox}>
+          <Text style={styles.modalAmountLabel}>AMOUNT TO PAY</Text>
+          <Text style={styles.modalAmountValue}>{formatPrice(amount)}</Text>
+        </View>
+        <View style={styles.modalDetailsBox}>
+          <View style={styles.modalDetailRow}>
+            <Text style={styles.modalDetailLabel}>Bank</Text>
+            <Text style={styles.modalDetailValue}>{bankName}</Text>
+          </View>
+          <View style={styles.modalDetailRow}>
+            <Text style={styles.modalDetailLabel}>Account Number</Text>
+            <Text style={styles.modalDetailValue}>{accountNumber}</Text>
+          </View>
+          <View style={styles.modalDetailRow}>
+            <Text style={styles.modalDetailLabel}>Account Name</Text>
+            <Text style={styles.modalDetailValue}>{accountName}</Text>
+          </View>
+        </View>
+        {reference && (
+          <View style={styles.modalReferenceBox}>
+            <Text style={styles.modalDetailLabel}>Reference</Text>
+            <Text style={styles.modalDetailValue}>{reference}</Text>
+          </View>
+        )}
+        {instructions && (
+          <Text style={styles.modalInstructions}>{instructions}</Text>
+        )}
+        <TouchableOpacity
+          style={[styles.modalConfirmBtn, loading && styles.modalConfirmBtnDisabled]}
+          onPress={onConfirm}
+          disabled={loading}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.modalConfirmBtnText}>
+            {loading ? 'Submitting...' : 'I Have Sent the Money'}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.modalCancelBtn} onPress={onClose} activeOpacity={0.85}>
+          <Text style={styles.modalCancelBtnText}>Cancel</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}

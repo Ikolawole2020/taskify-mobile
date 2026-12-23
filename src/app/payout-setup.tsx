@@ -153,7 +153,7 @@ export default function PayoutSetupScreen() {
         </TouchableOpacity>
 
         <Text style={styles.footer}>
-          Your account is verified with Paystack before linking. We only store the
+          Admin will verify your account details before processing payouts. We only store the
           last 4 digits of your account number.
         </Text>
 

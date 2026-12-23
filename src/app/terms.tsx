@@ -25,7 +25,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: '3. Payments & Platform Fee',
     body: [
-      'Payment is processed securely through Paystack at the time of booking. A booking is only confirmed once payment has been made.',
+      'Payment is made via bank transfer to the platform account at the time of booking. A booking is confirmed once the admin verifies payment.',
       '**Platform fee:** BookNfix charges a service fee of **10% of the total value of each successfully rendered service**. The remaining **90%** is paid out to the provider.',
       'Funds are held by BookNfix after payment and are released to the provider once the job is confirmed as completed (see Section 5). The 10% platform fee is retained by BookNfix from each completed transaction.',
     ],

@@ -26,6 +26,21 @@ export default function BookingDetailScreen() {
   const isCustomer = !!(booking && user && String(booking.customer) === String(user.id));
   const [paymentStatus, setPaymentStatus] = useState<string>('PENDING');
   const [paying, setPaying] = useState(false);
+  const [paymentModal, setPaymentModal] = useState<{
+    open: boolean;
+    bookingId: string | null;
+    amount: number | string;
+    platformAccount: any;
+    reference: string | null;
+    instructions: string | null;
+  }>({
+    open: false,
+    bookingId: null,
+    amount: 0,
+    platformAccount: null,
+    reference: null,
+    instructions: null,
+  });
 
   // Safe back: deep links / page refreshes have no history to go back to
   const goBack = () =>
@@ -59,21 +74,37 @@ export default function BookingDetailScreen() {
     setPaying(true);
     try {
       const res = await API.post(`payments/initialize/${id}/`);
-      const url = res.data.authorization_url;
-      if (url) {
-        Linking.openURL(url);
-        // Poll status briefly after returning from checkout
-        setTimeout(async () => {
-          try {
-            const check = await API.get(`payments/status/${id}/`);
-            setPaymentStatus(check.data.payment_status);
-          } catch {}
-        }, 8000);
+      if (res.data?.platform_account) {
+        setPaymentModal({
+          open: true,
+          bookingId: id,
+          amount: res.data.amount,
+          platformAccount: res.data.platform_account,
+          reference: res.data.payment_reference,
+          instructions: res.data.instructions,
+        });
       }
     } catch (error: any) {
       Alert.alert('Error', getApiErrorMessage(error, 'Could not start payment.'));
     } finally {
       setPaying(false);
+    }
+  };
+
+  const handleManualPaymentConfirm = async () => {
+    const { bookingId } = paymentModal;
+    if (!bookingId) return;
+    setPaymentModal({ ...paymentModal, open: false });
+    try {
+      await API.post(`/payments/confirm-manual/${bookingId}/`);
+      Alert.alert('Success', 'Payment submitted for admin verification!');
+      // Refresh booking and payment status
+      const res = await API.get(`bookings/${bookingId}/`);
+      setBooking(res.data);
+      const check = await API.get(`payments/status/${bookingId}/`);
+      setPaymentStatus(check.data.payment_status);
+    } catch (error: any) {
+      Alert.alert('Error', getApiErrorMessage(error, 'Failed to submit payment confirmation.'));
     }
   };
 
@@ -289,6 +320,17 @@ export default function BookingDetailScreen() {
           )}
         </View>
       </ScrollView>
+      {/* Payment Modal */}
+      <PaymentModal
+        open={paymentModal.open}
+        onClose={() => setPaymentModal({ ...paymentModal, open: false })}
+        onConfirm={handleManualPaymentConfirm}
+        amount={paymentModal.amount}
+        loading={paying}
+        platformAccount={paymentModal.platformAccount}
+        reference={paymentModal.reference}
+        instructions={paymentModal.instructions}
+      />
     </View>
   );
 }
@@ -362,4 +404,126 @@ const getStyles = () =>
       backgroundColor: 'transparent',
     },
     actionBtnText: { color: '#ffffff', fontSize: 14, fontWeight: '700' },
-  });
+  // Modal styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'flex-end',
+    padding: 16,
+  },
+  modalContent: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 24,
+    padding: 24,
+    paddingBottom: 32,
+    maxHeight: '90%',
+  },
+  modalHandle: {
+    width: 40,
+    height: 4,
+    backgroundColor: Colors.border,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: Colors.text,
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  modalSubtitle: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  modalAmountBox: {
+    backgroundColor: Colors.surfaceDark,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    alignItems: 'center',
+  },
+  modalAmountLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  modalAmountValue: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: Colors.emerald,
+  },
+  modalDetailsBox: {
+    backgroundColor: Colors.surfaceDark,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+  },
+  modalDetailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+  },
+  modalDetailLabel: {
+    fontSize: 13,
+    color: Colors.textMuted,
+  },
+  modalDetailValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.text,
+  },
+  modalReferenceBox: {
+    backgroundColor: Colors.surfaceDark,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+  },
+  modalInstructions: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    textAlign: 'center',
+    marginBottom: 16,
+    lineHeight: 16,
+  },
+  modalConfirmBtn: {
+    backgroundColor: Colors.emerald,
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  modalConfirmBtnDisabled: {
+    opacity: 0.6,
+  },
+  modalConfirmBtnText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  modalCancelBtn: {
+    alignItems: 'center',
+  },
+  modalCancelBtnText: {
+    color: Colors.textMuted,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+});

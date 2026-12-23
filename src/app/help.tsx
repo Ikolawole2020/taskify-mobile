@@ -21,7 +21,7 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: 'How do I pay for a service?',
-    a: 'After booking, you will be prompted to pay securely through Paystack (card, bank transfer, or USSD). Your money is only released to the provider after the job is confirmed completed.',
+    a: 'After booking, you will receive the platform bank account details. Make a bank transfer to that account using the reference provided, then tap "I Have Sent the Money" in the app. An admin will verify and confirm your payment.',
   },
   {
     q: 'When does the provider get paid?',
