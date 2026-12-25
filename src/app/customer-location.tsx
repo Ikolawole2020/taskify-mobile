@@ -9,6 +9,7 @@ import {
   Platform,
   Alert,
   SafeAreaView,
+  RefreshControl,
 } from 'react-native';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,13 +20,17 @@ import {
   formatCoordinates,
   formatPrice,
   getDistanceKm,
+  statusColors,
   chatStatus,
 } from '../constants/theme';
 
 export default function CustomerLocationScreen() {
+  const styles = getStyles();
   const router = useRouter();
   const { user } = useAuth();
-  const [bookingId] = useRouter().getParam('id') ? useRouter().getParam('id') : {};
+  const [bookingId] = useRouter().getParam('id')
+    ? { id: useRouter().getParam('id').toString() }
+    : { id: '' };
   const [providerLocation, setProviderLocation] = useState({
     latitude: 0,
     longitude: 0,
@@ -35,546 +40,499 @@ export default function CustomerLocationScreen() {
   const [isTracking, setIsTracking] = useState(false);
   const [distance, setDistance] = useState('—');
   const [updates, setUpdates] = useState<any[]>([]);
-  const [locationPermission, setLocationPermission] = useState<'granted' | 'denied' | 'unknown'>(
-    'unknown'
-  );
-  const locationListener = useRef<any>(null);
-  const watchId = useRef<number | null>(null);
+  const [locationPermission, setLocationPermission] = useState(null);
+  const [showPay, setShowPay] = useState(false);
+  const [booking, setBooking] = useState<any>(null);
 
-  const fetchBookingData = async () => {
-    if (!bookingId) {
-      Alert.alert('Error', 'No booking ID provided');
-      router.replace('/(tabs)/bookings');
-      return;
-    }
-
-    try {
-      const bookingRes = await API.get(`bookings/${bookingId}/`);
-      const booking = bookingRes.data;
-
-      // Get provider location updates
-      const updatesRes = await API.get(
-        `provider-location/current/?booking_id=${bookingId}`
-      );
-      setUpdates(updatesRes.data || []);
-
-      if (booking.provider_locations && booking.provider_locations.length > 0) {
-        const latest = booking.provider_locations[0];
-        setProviderLocation({
-          latitude: Number(latest.latitude),
-          longitude: Number(latest.longitude),
-          accuracy: latest.accuracy || 0,
-          timestamp: new Date(latest.created_at),
-        });
+  // Fetch booking details
+  useEffect(() => {
+    const loadBooking = async () => {
+      try {
+        const res = await API.get(`bookings/${bookingId.id}/`);
+        setBooking(res.data || {});
+      } catch (error) {
+        console.warn('Error loading booking:', error);
       }
+    };
+    loadBooking();
+  }, [bookingId]);
 
-      // Calculate distance if we have provider location
-      if (
-        providerLocation.latitude !== 0 &&
-        providerLocation.longitude !== 0
-      ) {
-        const userPos = await getUserCurrentLocation();
-        if (userPos) {
-          const dist = getDistanceKm(
-            userPos.latitude,
-            userPos.longitude,
-            providerLocation.latitude,
-            providerLocation.longitude
-          );
-          setDistance(`${Math.round(dist)} km away`);
-        }
+  // Request location permissions
+  useEffect(() => {
+    (async () => {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      setLocationPermission(status);
+      if (status === 'granted') {
+        startTracking();
       }
-    } catch (err: any) {
-      console.warn('Error fetching customer location data:', err);
-    }
-  };
+    })();
+  }, []);
 
-  // Get user's current location
-  const getUserCurrentLocation = async (): Promise<{
-    latitude: number;
-    longitude: number;
-  } | null> => {
-    try {
-      const { status } = await Location.getForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        const { status: fullStatus } = await Location.requestForegroundPermissionsAsync();
-        if (fullStatus !== 'granted') {
-          Alert.alert(
-            'Location Permission Required',
-            'You need to enable location tracking to see the provider\'s live location.'
-          );
-          return null;
-        }
-      }
-
-      const current = await Location.getCurrentPositionAsync({
-        accuracy: 'high',
-        timeout: 10000,
-      });
-
-      return {
-        latitude: current.coords.latitude,
-        longitude: current.coords.longitude,
-      };
-    } catch (err) {
-      console.warn('Error getting user location:', err);
-      return null;
-    }
-  };
-
-  // Start live tracking
-  const startLiveTracking = async () => {
-    try {
-      const { status } = await Location.getForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        const { status: fullStatus } = await Location.requestForegroundPermissionsAsync();
-        if (fullStatus !== 'granted') {
-          Alert.alert(
-            'Location Permission Denied',
-            'Cannot track location without permission. Please enable it in settings.'
-          );
-          return;
-        }
-      }
-
-      setIsTracking(true);
-
-      // Set up real-time location watching
-      watchId.current = Location.watchPositionAsync(
+  const startTracking = useEffect(() => {
+    if (!isTracking) {
+      const locationSubscription = Location.watchPositionAsync(
         {
-          accuracy: 'high',
-          timeInterval: 3000, // 3 seconds
-          distanceInterval: 5, // 5 meters
+          accuracy: Location.Accuracy.High,
+          distanceInterval: 10,
+          timeInterval: 5000,
         },
-        (location: Location.LocationObject) => {
+        (location) => {
           setProviderLocation({
             latitude: location.coords.latitude,
             longitude: location.coords.longitude,
             accuracy: location.coords.accuracy,
             timestamp: new Date(),
           });
-
-          // Calculate distance
-          if (location.coords.latitude !== undefined) {
-            getUserCurrentLocation().then((userPos) => {
-              if (userPos) {
-                const dist = getDistanceKm(
-                  userPos.latitude,
-                  userPos.longitude,
-                  location.coords.latitude,
-                  location.coords.longitude
-                );
-                setDistance(`${Math.round(dist)} km away`);
-              }
-            });
+          // Calculate distance from user
+          if (booking && booking.provider_location) {
+            const dist = getDistanceKm(
+              location.coords.latitude,
+              location.coords.longitude,
+              booking.provider_location.latitude,
+              booking.provider_location.longitude
+            );
+            setDistance(dist > 0 ? `${dist.toFixed(1)} km` : '—');
           }
         }
       );
-
-      // Also fetch initial data
-      fetchBookingData();
-    } catch (err: any) {
-      console.warn('Error starting live tracking:', err);
-      Alert.alert('Error', err.message || 'Could not start location tracking');
+      setIsTracking(true);
+      return () => locationSubscription.cancel();
     }
+  }, [isTracking, booking]);
+
+  const formatDistance = (d: number) => (d > 0 ? `${d.toFixed(1)} km` : '—');
+
+  const checkChatLock = (): boolean => {
+    if (!booking) return true;
+    const isPaid =
+      booking.booking_is_paid ||
+      (booking.customer_is_paid && booking.provider_is_paid);
+    return isPaid || !chatStatus.locked;
   };
 
-  // Stop tracking
-  const stopTracking = async () => {
-    setIsTracking(false);
-    if (watchId.current !== null) {
-      Location.removeWatch(watchId.current);
-      watchId.current = null;
-    }
+  const toggleTracking = () => {
+    setIsTracking(!isTracking);
+  };
+
+  const makePayment = async () => {
+    setShowPay(true);
+  };
+
+  const handlePay = async () => {
     try {
-      await API.post(`provider-location/stop/`, { booking_id: bookingId });
-    } catch (err) {
-      console.warn('Error stopping tracking:', err);
+      await API.post('payments/', {
+        booking: bookingId.id,
+        amount: booking?.price || 0,
+        type: 'customer',
+      });
+      setShowPay(false);
+      Alert.alert('Payment Successful', 'Payment confirmed. Chat is now unlocked.');
+    } catch (error: any) {
+      Alert.alert('Payment Failed', getApiErrorMessage(error));
     }
   };
-
-  useEffect(() => {
-    fetchBookingData();
-  }, [bookingId]);
-
-  useEffect(() => {
-    return () => {
-      if (watchId.current !== null) {
-        Location.removeWatch(watchId.current);
-        watchId.current = null;
-      }
-    };
-  }, []);
-
-  if (!bookingId) {
-    return (
-      <SafeAreaView style={styles.center}>
-        <Text style={styles.errorText}>No booking ID provided</Text>
-        <TouchableOpacity style={styles.retryButton} onPress={() => router.replace('/(tabs)/bookings')}>
-          <Text style={styles.retryText}>Go Back</Text>
-        </TouchableOpacity>
-      </SafeAreaView>
-    );
-  }
-
-  if (locationPermission === 'denied' || locationPermission === 'denied') {
-    return (
-      <SafeAreaView style={styles.permissionDenied}>
-        <Text style={styles.permissionText}>
-          Location tracking is disabled. Enable it to track the provider's live location.
-        </Text>
-        <TouchableOpacity style={styles.enableButton} onPress={startLiveTracking}>
-          <Text style={styles.enableButtonText}>Enable Location</Text>
-        </TouchableOpacity>
-      </SafeAreaView>
-    );
-  }
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={router.back} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={20} color={Colors.textSecondary} />
-          <Text style={styles.backText}>Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>
-          Provider Location Tracking
+        <Text style={styles.headerTitle}>Provider Location</Text>
+        <Text style={styles.headerSubtitle}>
+          {booking?.provider?.username || 'Tracking live'}
         </Text>
       </View>
 
-      {/* Tracking Status */}
-      <View style={styles.trackingStatus}>
-        <Text style={styles.statusText}>
-          {isTracking ? '🟢 Live Tracking' : '📍 Location Paused'}
-        </Text>
-        <TouchableOpacity
-          style={styles.toggleButton}
-          onPress={isTracking ? stopTracking : startLiveTracking}
-        >
-          {isTracking ? (
-            <Ionicons name='pause-outline' size={16} color={Colors.rose} />
-          ) : (
-            <Ionicons name='play-outline' size={16} color={Colors.primary} />
-          )}
-          <Text style={styles.toggleText}>
-            {isTracking ? 'Stop Tracking' : 'Start Tracking'}
+      {locationPermission === 'denied' ? (
+        <View style={styles.permissionDenied}>
+          <Ionicons name="warning-outline" size={40} color={Colors.rose} />
+          <Text style={styles.permissionTitle}>Location Permission Denied</Text>
+          <Text style={styles.permissionSubtitle}>
+            Enable location tracking to see provider location on map.
           </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Provider Current Location */}
-      <View style={styles.providerLocationCard}>
-        <Text style={styles.cardTitle}>Provider's Current Location</Text>
-        <View style={styles.coordinatesBox}>
-          <Text style={styles.coordinatesLabel}>Lat/Lng</Text>
-          <Text style={styles.coordinatesValue}>
-            {formatCoordinates(
-              providerLocation.latitude,
-              providerLocation.longitude
-            )}
-          </Text>
+          <TouchableOpacity style={styles.enableBtn} onPress={() => Location.openSettings()}>
+            <Text style={styles.enableBtnText}>Enable Location</Text>
+          </TouchableOpacity>
         </View>
-        <View style={styles.accuracyBox}>
-          <Text style={styles.accuracyLabel}>Accuracy</Text>
-          <Text style={styles.accuracyValue}>
-            {providerLocation.accuracy > 0
-              ? `${providerLocation.accuracy.toFixed(1)} m`
-              : '—'}
-          </Text>
-        </View>
-        <Text style={styles.distanceFromProvider}>
-          {distance}
-        </Text>
-      </View>
+      ) : (
+        <View style={styles.mapArea}>
+          {/* Location Display */ 
+          <View style={styles.locationCard}>
+            <View style={styles.locationHeader}>
+              <Text style={styles.locationProvider}>
+                {booking?.provider?.username || 'Provider'}
+              </Text>
+              <Text style={styles.locationCity}>
+                {booking?.provider?.city || 'Lagos'}
+              </Text>
+            </View>
 
-      {/* Location Updates History */}
-      {updates.length > 0 && (
-        <View style={styles.updatesSection}>
-          <Text style={styles.updatesTitle}>Recent Updates ({updates.length})</Text>
-          <FlatList
-            data={updates}
-            keyExtractor={(item: any) => item.id?.toString() || Math.random().toString()}
-            renderItem={({ item }: any) => (
-              <View style={styles.updateRow}>
-                <Text style={styles.updateTime}>
-                  {new Date(item.created_at).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}}
-                </Text>
-                <Text style={styles.updateCoords}>
-                  {formatCoordinates(Number(item.latitude), Number(item.longitude))}
-                </Text>
-                <Text style={styles.updateAccuracy}>
-                  {item.accuracy > 0 ? `${item.accuracy.toFixed(1)} m` : 'GPS'}
+            <View style={styles.locationCoords}>
+              <Text style={styles.coordLat}>
+                Lat: {providerLocation.latitude.toFixed(4)}
+              </Text>
+              <Text style={styles.coordLng}>
+                Lng: {providerLocation.longitude.toFixed(4)}
+              </Text>
+            </View>
+
+            <View style={styles.distanceSection}>
+              <Text style={styles.distanceLabel}>Distance</Text>
+              <Text style={styles.distanceValue}>{distance}</Text>
+            </View>
+
+            <View style={styles.locationStatus}>
+              {isTracking ? (
+                <View style={styles.statusDotActive} />
+                <Text style={styles.statusText}>Live Tracking</Text>
+              ) : (
+                <View style={styles.statusDotInactive} />
+                <Text style={styles.statusText}>Stopped</Text>
+              )}
+            </View>
+          </View>
+
+          {/* Provider Info Card */ 
+          <View style={styles.infoCard}>
+            <Text style={styles.infoTitle}>Provider Details</Text>
+            <View style={styles.infoItems}>
+              <View style={style.infoItem}>
+                <Text style={styles.infoLabel}>Specialization</Text>
+                <Text style={styles.infoValue}>
+                  {booking?.provider?.specialization || 'General Services'}
                 </Text>
               </View>
-            )}
-            contentContainerStyle={styles.updatesContent}
-          />
+              <View style={style.infoItem}>
+                <Text style={styles.infoLabel}>Experience</Text>
+                <Text style={styles.infoValue}>
+                  {booking?.provider?.years_experience || 0} years
+                </Text>
+              </View>
+              <View style={style.infoItem}>
+                <Text style={styles.infoLabel}>Avg Rating</Text>
+                <Text style={styles.infoValue}>
+                  {booking?.provider?.average_rating > 0
+                    ? Number(booking.provider.average_rating).toFixed(1)
+                    : 'New'}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Action Buttons */ 
+          <View style={styles.actionButtons}>
+            <TouchableOpacity
+              style={[styles.actionBtn, checkChatLock() && styles.actionBtnAvailable]}
+              onPress={() => makePayment()}
+            >
+              <Ionicons name="payment" size={16} color={ Colors.primary} />
+              <Text style={styles.actionBtnText}>
+                {checkChatLock() ? 'Unlock Chat' : 'Pay to Unlock'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.actionBtn2} onPress={toggleTracking}>
+              <Ionicons
+                name={isTracking ? 'pause-circle' : 'play-circle'}
+                size={16}
+                color={isTracking ? Colors.rose : Colors.primary}
+              />
+              <Text style={styles.actionBtnText2}>
+                {isTracking ? 'Pause' : 'Start Tracking'}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       )}
 
-      {/* Map placeholder */}
-      <View style={styles.mapPlaceholder}>
-        <Text style={styles.mapText}>
-          Live map would display provider's location{' '}
-          {isTracking ? '(tracking active)' : '(updates from API)'}
-        </Text>
-      </View>
-
-      {/* Instructions */}
-      <View style={styles.instructionsSection}>
-        <Text style={styles.instructionsTitle}>How It Works</Text>
-        <Text style={styles.instructionsText}>
-          The provider's location is updated automatically when a booking is
-          {" "}
-          <Text style={styles.instructionsTextStrong}>IN_PROGRESS</Text>._
-          Updates are sent every few seconds via background location services.
-          {" "}
-          This screen shows your current distance and recent location history.
-        </Text>
-      </View>
+      {showPay && (
+        <Modal
+          visible={true}
+          animationType="fade"
+          transparent={true}
+          onRequestClose={handlePay}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContainer}>
+              <Text style={styles.modalTitle}>Confirm Payment</Text>
+              <Text style={styles.modalSubtitle}>
+                Unlock chat with {booking?.provider?.username || 'provider'}
+              </Text>
+              <View style={styles.modalFields}>
+                <Text style={styles.modalAmount}>
+                  {formatPrice(booking?.price || 0)}
+                </Text>
+              </View>
+              <View style={styles.modalActions}>
+                <TouchableOpacity style={styles.modalCancel} onPress={() => setShowPay(false)}>
+                  <Text style={styles.modalCancelText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.modalPay} onPress={handlePay}>
+                  <Text style={styles.modalPayText}>Pay Now</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      )}
     </SafeAreaView>
   );
 }
 
-const getStyles = () =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: Colors.background,
-    },
-    header: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingHorizontal: 20,
-      paddingVertical: 16,
-      borderBottomWidth: 1,
-      borderColor: Colors.border,
-      backgroundColor: Colors.surface,
-    },
-    backButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingVertical: 8,
-      paddingHorizontal: 12,
-      borderRadius: 12,
-      backgroundColor: Colors.surfaceDark,
-    },
-    backText: {
-      color: Colors.textSecondary,
-      fontSize: 14,
-      fontWeight: '600',
-    },
-    headerTitle: {
-      fontSize: 20,
-      fontWeight: '800',
-      color: Colors.text,
-    },
-
-    trackingStatus: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      marginHorizontal: 20,
-      marginVertical: 12,
-    },
-    statusText: {
-      color: isTracking ? Colors.emerald : Colors.primary,
-      fontSize: 14,
-      fontWeight: '600',
-    },
-    toggleButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      padding: 8,
-      backgroundColor: Colors.surface,
-      borderWidth: 1,
-      borderColor: Colors.border,
-      borderRadius: 20,
-    },
-    toggleText: {
-      color: Colors.textSecondary,
-      fontSize: 12,
-      fontWeight: '600',
-    },
-
-    providerLocationCard: {
-      backgroundColor: Colors.surface,
-      borderWidth: 1,
-      borderColor: Colors.border,
-      borderRadius: 20,
-      padding: 24,
-      marginHorizontal: 20,
-      marginTop: 12,
-    },
-    cardTitle: {
-      fontSize: 16,
-      fontWeight: '700',
-      color: Colors.text,
-      marginBottom: 12,
-    },
-    coordinatesBox: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      marginBottom: 12,
-    },
-    coordinatesLabel: {
-      color: Colors.textMuted,
-      fontSize: 12,
-    },
-    coordinatesValue: {
-      color: Colors.text,
-      fontFamily: 'monospace',
-      fontSize: 14,
-    },
-    accuracyBox: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      padding: 8,
-      backgroundColor: Colors.surfaceDark,
-      borderRadius: 12,
-    },
-    accuracyLabel: {
-      color: Colors.textMuted,
-      fontSize: 11,
-    },
-    accuracyValue: {
-      color: Colors.text,
-      fontFamily: 'monospace',
-      fontSize: 13,
-    },
-    distanceFromProvider: {
-      color: Colors.textSecondary,
-      fontSize: 14,
-      marginTop: 8,
-      fontStyle: 'italic',
-    },
-
-    updatesSection: {
-      marginHorizontal: 20,
-      marginTop: 16,
-    },
-    updatesTitle: {
-      fontSize: 14,
-      fontWeight: '600',
-      color: Colors.text,
-      marginBottom: 8,
-    },
-    updatesContent: {
-      gap: 8,
-    },
-    updateRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      padding: 12,
-      backgroundColor: Colors.surfaceDark,
-      borderRadius: 12,
-    },
-    updateTime: {
-      color: Colors.textMuted,
-      fontSize: 11,
-    },
-    updateCoords: {
-      color: Colors.text,
-      fontFamily: 'monospace',
-      fontSize: 12,
-      flex: 1,
-    },
-    updateAccuracy: {
-      color: Colors.textMuted,
-      fontSize: 11,
-
-    },
-
-    mapPlaceholder: {
-      height: 250,
-      backgroundColor: Colors.surfaceDark,
-      borderRadius: 20,
-      justifyContent: 'center',
-      alignItems: 'center',
-      marginHorizontal: 20,
-      marginTop: 16,
-    },
-    mapText: {
-      color: Colors.textMuted,
-      fontSize: 14,
-      textAlign: 'center',
-    },
-
-    instructionsSection: {
-      padding: 20,
-      backgroundColor: Colors.surface,
-      borderTopWidth: 1,
-      borderColor: Colors.border,
-      marginHorizontal: 20,
-      marginTop: 20,
-    },
-    instructionsTitle: {
-      fontSize: 14,
-      fontWeight: '600',
-      color: Colors.text,
-      marginBottom: 8,
-    },
-    instructionsText: {
-      color: Colors.textSecondary,
-      fontSize: 13,
-      lineHeight: 20,
-    },
-    instructionsTextStrong: {
-      color: Colors.primary,
-      fontWeight: '600',
-    },
-
-    center: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    errorText: {
-      color: Colors.textMuted,
-      fontSize: 16,
-    },
-    retryButton: {
-      marginTop: 16,
-      backgroundColor: Colors.primary,
-      paddingVertical: 10,
-      paddingHorizontal: 20,
-      borderRadius: 10,
-    },
-    retryText: {
-      color: '#fff',
-      fontSize: 14,
-      fontWeight: '600',
-    },
-    permissionDenied: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: 40,
-    },
-    permissionText: {
-      color: Colors.textMuted,
-      fontSize: 16,
-      textAlign: 'center',
-      marginBottom: 16,
-    },
-    enableButton: {
-      backgroundColor: Colors.primary,
-      paddingVertical: 12,
-      paddingHorizontal: 24,
-      borderRadius: 10,
-    },
-    enableButtonText: {
-      color: '#fff',
-      fontSize: 14,
-      fontWeight: '600',
-    },
-  });
+const getStyles = () => StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.md,
+    paddingTop: 12,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: Colors.text,
+  },
+  headerSubtitle: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  mapArea: {
+    flex: 1,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+    margin: Spacing.lg,
+  },
+  locationCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    padding: Spacing.lg,
+    margin: Spacing.md,
+  },
+  locationHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.md,
+  },
+  locationProvider: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+  locationCity: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+  },
+  locationCoords: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: Spacing.md,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+  },
+  coordLat: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  coordLng: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  distanceSection: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.md,
+  },
+  distanceLabel: {
+    fontSize: 10,
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+  },
+  distanceValue: {
+    fontSize: 14,
+    color: Colors.primary,
+    fontWeight: '600',
+  },
+  locationStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  statusDotActive: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: Colors.emerald,
+  },
+  statusDotInactive: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: Colors.textMuted,
+  },
+  statusText: {
+    fontSize: 10,
+    color: Colors.textSecondary,
+  },
+  infoCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    padding: Spacing.lg,
+    margin: Spacing.md,
+  },
+  infoTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.text,
+    marginBottom: Spacing.md,
+  },
+  infoItems: {
+    gap: Spacing.md,
+  },
+  infoItem: {},
+  infoLabel: {
+    fontSize: 10,
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+    marginBottom: 2,
+  },
+  infoValue: {
+    fontSize: 12,
+    color: Colors.text,
+  },
+  actionButtons: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    margin: Spacing.md,
+  },
+  actionBtn: {
+    flex: 1,
+    backgroundColor: Colors.primary,
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionBtnAvailable: {
+    backgroundColor: Colors.emerald,
+  },
+  actionBtnText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  actionBtn2: {
+    flex: 1,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    borderRadius: Radius.md,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionBtnText2: {
+    color: Colors.primary,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  permissionDenied: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 40,
+  },
+  permissionTitle: {
+    fontSize: 16,
+    color: Colors.rose,
+    marginBottom: 4,
+  },
+  permissionSubtitle: {
+    color: Colors.textSecondary,
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  enableBtn: {
+    backgroundColor: Colors.primary,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: Radius.md,
+  },
+  enableBtnText: {
+    color: '#ffffff',
+    fontSize: 12,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: rgba(0, 0, 0, 0.5),
+  },
+  modalContainer: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    padding: 24,
+    marginHorizontal: 20,
+    marginTop: 20,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: Colors.text,
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  modalSubtitle: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  modalFields: {
+    marginBottom: 20,
+  },
+  modalAmount: {
+    fontSize: 14,
+    color: Colors.primary,
+    textAlign: 'center',
+    fontWeight: '600',
+    marginBottom: 12,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+  },
+  modalCancel: {
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  modalCancelText: {
+    color: Colors.text,
+    fontSize: 11,
+  },
+  modalPay: {
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.primary,
+  },
+  modalPayText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+});")

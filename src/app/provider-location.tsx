@@ -17,10 +17,16 @@ import API from '../lib/api';
 import { useAuth } from '../lib/auth';
 import {
   Colors,
-  formatCoordinates,
-  formatPrice,
+  Spacing,
+  Radius,
+  Shadow,
+  FormatPrice,
   getDistanceKm,
   chatStatus,
+  paymentStatusLabels,
+  statusColors,
+  NavItem,
+  Fab,
 } from '../constants/theme';
 
 export default function ProviderLocationScreen() {
@@ -58,24 +64,9 @@ export default function ProviderLocationScreen() {
         username: providerRes.data?.user?.username || '—',
         avatar: providerRes.data?.user?.profile_picture || null,
       });
-
-      const booking = bookingRes.data;
-      if (booking.provider_locations && booking.provider_locations.length > 0) {
-        const latest = booking.provider_locations[0];
-        setLocation({
-          latitude: Number(latest.latitude),
-          longitude: Number(latest.longitude),
-          accuracy: latest.accuracy || 0,
-        });
-        setIsSharing(latest.is_sharing ?? false);
-      }
-
-      // Fetch location updates history
-      const updatesRes = await API.get(`provider-location/current/?booking_id=${bookingId}`);
-      setUpdates(updatesRes.data || []);
     } catch (err: any) {
-      console.warn('Error fetching location data:', err);
-      setError('Failed to load location data');
+      console.warn('Error fetching data:', err);
+      setError('Failed to load data');
     } finally {
       setLoading(false);
     }
@@ -133,7 +124,7 @@ export default function ProviderLocationScreen() {
   };
 
   // Start background location updates
-  const backgroundLocationUpdates = useRef<Location.LocationListener | null>(null);
+  const backgroundLocationUpdates = useRef<any>(null);
 
   const startBackgroundLocationUpdates = async (bookingId: string) => {
     try {
@@ -141,13 +132,12 @@ export default function ProviderLocationScreen() {
       const { status } = await Location.requestBackgroundPermissionsAsync();
       if (status !== 'granted') {
         console.warn('Background location permission not granted');
-        // Still try with foreground updates
       }
 
       // Start listening for location changes
       backgroundLocationUpdates.current = Location.addListener(
         'location',
-        async (location: Location.LocationObject) => {
+        async (location: any) => {
           setLocation({
             latitude: location.coords.latitude,
             longitude: location.coords.longitude,
@@ -158,467 +148,430 @@ export default function ProviderLocationScreen() {
           try {
             await API.post(`provider-location/update/`, {
               booking_id: bookingId,
-              latitude: location.coords.latitude,
-              longitude: location.coords.longitude,
+              lat: location.coords.latitude,
+              lng: location.coords.longitude,
               accuracy: location.coords.accuracy,
             });
           } catch (err) {
-            console.warn('Failed to send location update:', err);
+            console.warn('Error sending location update:', err);
           }
         }
       );
-
-      // Also set up periodic location task
-      Location.watchPositionAsync(
-        {
-          accuracy: 'high',
-          timeInterval: 5000, // 5 seconds
-          distanceInterval: 10, // 10 meters
-        },
-        (location: Location.LocationObject) => {
-          setLocation({
-            latitude: location.coords.latitude,
-            longitude: location.coords.longitude,
-            accuracy: location.coords.accuracy,
-          });
-        }
-      );
-
     } catch (err) {
       console.warn('Error setting up background location:', err);
     }
   };
 
-  // Fetch data on mount
   useEffect(() => {
     fetchData();
   }, [bookingId]);
 
-  // Clean up location listener on unmount
-  useEffect(() => {
-    return () => {
-      if (locationListener.current) {
-        locationListener.current.remove();
-      }
-      if (backgroundLocationUpdates.current) {
-        backgroundLocationUpdates.current.remove();
-      }
-      // Stop sharing when component unmounts
-      if (isProvider && bookingId) {
-        stopSharingLocation();
-      }
-    };
-  }, [isProvider, bookingId]);
-
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.center}>
-        <ActivityIndicator size="large" color={Colors.primary} />
-        <Text style={styles.loadingText}>Loading location data...</Text>
-      </SafeAreaView>
-    );
-  }
-
-  if (error) {
-    return (
-      <SafeAreaView style={styles.errorContainer}>
-        <Text style={styles.errorText}>{error}</Text>
-        <TouchableOpacity style={styles.retryButton} onPress={fetchData}>
-          <Text style={styles.retryText}>Retry</Text>
-        </TouchableOpacity>
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={router.back} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={20} color={Colors.textSecondary} />
-          <Text style={styles.backText}>Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>
-          {isProvider ? 'Live Location Sharing' : 'Track Provider'}
-        </Text>
-        {isProvider && (
-          <TouchableOpacity style={styles.shareButton} onPress={startSharingLocation}>
-            <Ionicons
-              name={isSharing ? 'location-off-outline' : 'location-outline'}
-              size={20}
-              color={isSharing ? Colors.rose : Colors.primary}
-            />
-            <Text style={styles.shareText}>{isSharing ? 'Stop Sharing' : 'Start Sharing'}
-            </Text>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Header */}
+        <View style={styles.header}>
+          <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+            <Ionicons name="arrow-back" size={22} color={Colors.textSecondary} />
           </TouchableOpacity>
-        )}
-      </View>
+          <Text style={styles.headerTitle}>Live Location Sharing</Text>
+          {isProvider && (
+            <TouchableOpacity style={styles.shareButton} onPress={startSharingLocation}>
+              <Ionicons
+                name={isSharing ? 'location-off-outline' : 'location-outline'}
+                size={20}
+                color={isSharing ? Colors.rose : Colors.primary}
+              />
+              <Text style={styles.shareText}>{isSharing ? 'Stop Sharing' : 'Start Sharing'}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
 
-      {/* Provider Info */}
-      {isProvider ? (
-        <View style={styles.providerCard}>
-          <RemoteImage
-            uri={provider.avatar}
-            style={styles.providerAvatar}
-            fallback={
-              <Text style={styles.providerAvatarText}>
-                {@{provider.username.charAt(0).toUpperCase()}
-              </Text>
-            }
-          />
-            <View style={styles.providerInfo}>
-              <Text style={styles.providerName}>{provider.username}</Text>
-              <Text style={styles.providerRole}>Provider</Text>
+        {/* Provider Card */}
+        {isProvider && (
+          <View style={styles.providerCard}>
+            <View style={styles.providerHeader}>
+              <View style={styles.providerAvatar}>
+                {provider.avatar ? (
+                  <Ionicons name="logo-twitter" size={32} color={Colors.primary} />
+                ) : (
+                  <Text style={styles.avatarText}>{getInitials(provider.username)}</Text>
+                )}
+              </View>
+              <View style={styles.providerInfo}>
+                <Text style={styles.providerLabel}>Artisan</Text>
+                <Text style={styles.providerName}>{provider.username || 'Artisan'}</Text>
+                {provider.role === 'PROVIDER' && (
+                  <Text style={styles.providerRole}>🛠️ Provider</Text>
+                )}
+              </View>
             </View>
-          </RemoteImage>
-          <Text style={styles.sharingStatus}>
-            Sharing Status: {isSharing ? '🟢 Live' : '🔴 Paused'}
-          </Text>
-        </View>
-      ) : (
-        <View style={styles.providerCard}>
-          <Text style={styles.providerName}>{provider.name}</Text>
-          <Text style={styles.providerRole}>Provider</Text>
-          <Text style={styles.sharingStatus}>
-            Sharing Status: {isSharing ? '🟢 Live' : '🔴 Paused'}
-          </Text>
-        </View>
-      )}
 
-      {/* Current Location */}
-      <View style={styles.locationCard}>
-        <Text style={styles.locationTitle}>Current Location</Text>
-        <View style={styles.coordinatesBox}>
-          <Text style={styles.coordinatesLabel}>Lat/Lng</Text>
-          <Text style={styles.coordinatesValue}>
-            {formatCoordinates(location.latitude, location.longitude)}
-          </Text>
-        </View>
-        <View style={styles.accuracyBox}>
-          <Text style={styles.accuracyLabel}>Accuracy</Text>
-          <Text style={styles.accuracyValue}>
-            {location.accuracy > 0 ? `${location.accuracy.toFixed(1)} m` : '—'}
-          </Text>
-        </View>
-        <Text style={styles.distanceText}>
-          {isProvider && provider.latitude !== undefined
-            ? `Your last update was {updates.length > 0 ? updates.length + ' updates ago' : 'just now'}`
-            : ''}
-        </Text>
-      </View>
-
-      {/* Location Updates History */}
-      {updates.length > 0 && (
-        <View style={styles.updatesSection}>
-          <Text style={styles.updatesTitle}>Location Updates ({updates.length})</Text>
-          <FlatList
-            data={updates}
-            keyExtractor={(item: any) => item.id?.toString() || Math.random().toString()}
-            renderItem={({ item }: any) => (
-              <View style={styles.updateRow}>
-                <Text style={styles.updateTime}>
-                  {new Date(item.created_at).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}}
-                </Text>
-                <Text style={styles.updateCoords}>
-                  {formatCoordinates(
-                    Number(item.latitude),
-                    Number(item.longitude)
-                  )}
-                </Text>
-                <Text style={styles.updateAccuracy}>
-                  {item.accuracy > 0 ? `${item.accuracy.toFixed(1)} m` : 'GPS'}
+            {/* Sharing Status */}
+            <View style={styles.sharingStatus}>
+              <View style={styles.statusRow}>
+                <Ionicons
+                  name={isSharing ? 'location-on-outline' : 'location-off-outline'}
+                  size={16}
+                  color={isSharing ? Colors.success : Colors.primary}
+                />
+                <Text style={styles.statusText}>
+                  {isSharing ? 'Live Sharing Active' : 'Location Paused'}
                 </Text>
               </View>
+            </View>
+
+            {/* Current Location */}
+            {loading ? (
+              <View style={styles.loadingSpinner}>
+                <Ionicons name="loader" size={32} color={Colors.primary} />
+                <Text style={styles.loadingText}>Fetching location...</Text>
+              </View>
+            ) : (
+              <View style={styles.locationCard}>
+                <Text style={styles.locationTitle}>Current Location</Text>
+                <View style={styles.locationRow}>
+                  <Ionicons name="location-outline" size={18} color={Colors.primary} />
+                  <View style={styles.locationDetails}>
+                    <Text style={styles.locationLabel}>Coordinates</Text>
+                    <Text style={styles.locationValue}>
+                      {formatCoordinates(location.latitude, location.longitude)}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.locationRow}>
+                  <Ionicons name="target-outline" size={18} color={Colors.primary} />
+                  <View style={styles.locationDetails}>
+                    <Text style={styles.locationLabel}>Accuracy</Text>
+                    <Text style={styles.locationValue}>{location.accuracy > 0 ? `${location.accuracy}m` : '--'}</Text>
+                  </View>
+                </View>
+
+                {/* Recent Updates */}
+                <View style={styles.updatesSection}>
+                  <Text style={styles.updatesTitle}>Location Updates</Text>
+                  <View style={styles.updatesContent}>
+                    {updates.slice(0, 3).map((upd: any, idx: number) => (
+                      <View key={idx} style={styles.updateRow}>
+                        <Text style={styles.updateTime}>{new Date(upd.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+                        <Ionicons name="map-outline" size={14} color={Colors.textMuted} />
+                        <Text style={styles.updateCoords}>
+                          {upd.latitude.toFixed(4)}, {upd.longitude.toFixed(4)}
+                        </Text>
+                        <Text style={styles.updateAccuracy}>{upd.accuracy > 0 ? `${upd.accuracy}m` : '—'}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              </View>
             )}
-            contentContainerStyle={styles.updatesContent}
-          />
-        </View>
-      )}
 
-      {/* Map placeholder (could be react-native-maps) */}
-      {isProvider && (
-        <View style={styles.mapPlaceholder}>
-          <Text style={styles.mapText}>
-            Map view would appear here with provider's live location on
-            {" "}
-            {isSharing ? 'active sharing' : 'paused'}
-          </Text>
-        </View>
-      )}
+            {/* Distance from provider (for customer view) */}
+            {!isProvider && (
+              <View style={styles.distanceCard}>
+                <Text style={styles.distanceTitle}>Distance from Provider</Text>
+                <Text style={styles.distanceValue}>Tracking...</Text>
+              </View>
+            )}
+          </View>
+        )}
 
-      {/* Distance from customer (if provider location known) */}
-      {!isProvider && location.latitude !== 0 && location.longitude !== 0 && (
-        <View style={styles.distanceFromProvider}>
-          <Text style={styles.distanceTitle}>Distance from Provider</Text>
-          <Text style={styles.distanceValue}>
-            {updates.length > 0
-              ? `~${getDistanceKm(
-                  parseFloat(updates[0]?.latitude || location.latitude),
-                  parseFloat(updates[0]?.longitude || location.longitude),
-                  6.5244, // Lagos center lat
-                  3.3792 // Lagos center lng
-                )} km away`
-              : '—'}
-          </Text>
-        </View>
-      )}
+        {/* Customer view - just show location info */}
+        {!isProvider && (
+          <View style={styles.customerView}>
+            <Text style={styles.customerTitle} numberOfLines={1}>
+              Tracking Provider
+            </Text>
+            <Ionicons name="map-outline" size={48} color={Colors.secondary} />
+            <Text style={styles.customerSubtitle}>Provider's live location will appear here</Text>
+          </View>
+        )}
+
+        {/* Bottom FAB for providers */}
+        {isProvider && (
+          <Fab onPress={startSharingLocation}>
+            <Ionicons name={isSharing ? 'location-off' : 'location'} size={28} color="#ffffff" />
+          </Fab>
+        )}
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
-const getStyles = () =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: Colors.background,
-    },
-    header: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingHorizontal: Spacing.lg,
-      paddingVertical: Spacing.md,
-      borderBottomWidth: 1,
-      borderColor: Colors.border,
-      backgroundColor: Colors.surface,
-    },
-    backButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingVertical: 8,
-      paddingHorizontal: 12,
-      borderRadius: Radius.md,
-      backgroundColor: Colors.surfaceDark,
-    },
-    backText: {
-      color: Colors.textSecondary,
-      fontSize: 14,
-      fontWeight: '600',
-    },
-    headerTitle: {
-      fontSize: 20,
-      fontWeight: '800',
-      color: Colors.text,
-    },
-    shareButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingVertical: 8,
-      paddingHorizontal: 12,
-      borderRadius: Radius.md,
-      backgroundColor: Colors.surfaceDark,
-      borderWidth: 1,
-      borderColor: Colors.border,
-    },
-    shareText: {
-      color: Colors.textSecondary,
-      fontSize: 12,
-      fontWeight: '600',
-    },
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  scrollContent: {
+    padding: Spacing.lg,
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    padding: Spacing.sm,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surfaceDark,
+  },
+  backText: {
+    color: Colors.textSecondary,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderBottomWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: Colors.text,
+  },
+  shareButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surfaceDark,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  shareText: {
+    color: Colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
 
-    providerCard: {
-      backgroundColor: Colors.surface,
-      borderWidth: 1,
-      borderColor: Colors.border,
-      borderRadius: Radius.lg,
-      padding: Spacing.lg,
-      marginHorizontal: Spacing.lg,
-      marginTop: Spacing.md,
-    },
-    providerAvatar: {
-      width: 64,
-      height: 64,
-      borderRadius: Radius.xl,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: Spacing.md,
-    },
-    providerAvatarText: {
-      color: Colors.text,
-      fontSize: 24,
-      fontWeight: 'bold',
-    },
-    providerInfo: {
-      flexDirection: 'column',
-      alignItems: 'center',
-    },
-    providerName: {
-      color: Colors.text,
-      fontSize: 18,
-      fontWeight: '700',
-      marginBottom: 2,
-    },
-    providerRole: {
-      color: Colors.textMuted,
-      fontSize: 12,
-    },
+  // Provider Card - premium design
+  providerCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.xl,
+    padding: Spacing.xl,
+    marginHorizontal: Spacing.lg,
+    marginBottom: Spacing.lg,
+    ...Shadow.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  providerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    marginBottom: Spacing.lg,
+  },
+  providerAvatar: {
+    width: 64,
+    height: 64,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    color: Colors.text,
+    fontSize: 24,
+    fontWeight: 'bold',
+  },
+  providerInfo: {
+    flex: 1,
+  },
+  providerLabel: {
+    fontSize: 10,
+    color: Colors.textMuted,
+    marginBottom: Spacing.xs,
+  },
+  providerName: {
+    color: Colors.text,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  providerRole: {
+    color: Colors.textMuted,
+    fontSize: 12,
+  },
 
-    sharingStatus: {
-      color: isSharing ? Colors.emerald : Colors.primary,
-      fontSize: 14,
-      fontWeight: '600',
-      marginTop: Speting.xs,
-    },
+  // Sharing Status
+  sharingStatus: {
+    marginBottom: Spacing.lg,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    marginTop: Spacing.md,
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: Radius.sm,
+  },
+  statusText: {
+    fontSize: 12,
+    color: Colors.textMuted,
+  },
 
-    locationCard: {
-      backgroundColor: Colors.surface,
-      borderWidth: 1,
-      borderColor: Colors.border,
-      borderRadius: Radius.lg,
-      padding: Spacing.lg,
-      marginHorizontal: Spacing.lg,
-      marginTop: Spacing.md,
-    },
-    locationTitle: {
-      fontSize: 16,
-      fontWeight: '700',
-      color: Colors.text,
-      marginBottom: Spacing.md,
-    },
-    coordinatesBox: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      marginBottom: Spacing.md,
-    },
-    coordinatesLabel: {
-      color: Colors.textMuted,
-      fontSize: 12,
-    },
-    coordinatesValue: {
-      color: Colors.text,
-      fontFamily: 'monospace',
-      fontSize: 14,
-    },
-    accuracyBox: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      padding: Spacing.sm,
-      backgroundColor: Colors.surfaceDark,
-      borderRadius: Radius.md,
-    },
-    accuracyLabel: {
-      color: Colors.textMuted,
-      fontSize: 11,
-    },
-    accuracyValue: {
-      color: Colors.text,
-      fontFamily: 'monospace',
-      fontSize: 13,
-    },
-    distanceText: {
-      color: Colors.textSecondary,
-      fontSize: 12,
-      marginTop: Spacing.xs,
-    },
+  // Location Card
+  locationCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.xl,
+    padding: Spacing.xl,
+    marginBottom: Spacing.lg,
+    ...Shadow.md,
+  },
+  locationTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.text,
+    marginBottom: Spacing.md,
+  },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  locationIcon: {
+    color: Colors.primary,
+    fontSize: 18,
+  },
+  locationDetails: {
+    flex: 1,
+  },
+  locationLabel: {
+    fontSize: 12,
+    color: Colors.textMuted,
+  },
+  locationValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.text,
+  },
 
-    updatesSection: {
-      marginHorizontal: Spacing.lg,
-      marginTop: Spacing.md,
-    },
-    updatesTitle: {
-      fontSize: 14,
-      fontWeight: '600',
-      color: Colors.text,
-      marginBottom: Spacing.sm,
-    },
-    updatesContent: {
-      gap: 8,
-    },
-    updateRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      padding: Spacing.md,
-      backgroundColor: Colors.surfaceDark,
-      borderRadius: Radius.md,
-    },
-    updateTime: {
-      color: Colors.textMuted,
-      fontSize: 11,
-      flex: 1,
-    },
-    updateCoords: {
-      color: Colors.text,
-      fontFamily: 'monospace',
-      fontSize: 12,
-      flex: 1,
-    },
-    updateAccuracy: {
-      color: Colors.textMuted,
-      fontSize: 11,
-    },
+  // Updates Section
+  updatesSection: {
+    marginHorizontal: Spacing.lg,
+    marginTop: Spacing.md,
+  },
+  updatesTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.text,
+    marginBottom: Spacing.sm,
+  },
+  updatesContent: {
+    gap: Spacing.sm,
+  },
+  updateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: Spacing.md,
+    backgroundColor: Colors.surfaceDark,
+    borderRadius: Radius.md,
+  },
+  updateTime: {
+    color: Colors.textMuted,
+    fontSize: 11,
+  },
+  updateCoords: {
+    color: Colors.text,
+    fontFamily: 'monospace',
+    fontSize: 12,
+    flex: 1,
+  },
+  updateAccuracy: {
+    color: Colors.textMuted,
+    fontSize: 11,
+  },
 
-    mapPlaceholder: {
-      height: 200,
-      backgroundColor: Colors.surfaceDark,
-      borderRadius: Radius.lg,
-      justifyContent: 'center',
-      alignItems: 'center',
-      marginHorizontal: Spacing.lg,
-      marginTop: Spacing.md,
-    },
-    mapText: {
-      color: Colors.textMuted,
-      fontSize: 13,
-    },
+  // Map Placeholder
+  mapPlaceholder: {
+    height: 200,
+    backgroundColor: Colors.surfaceDark,
+    borderRadius: Radius.lg,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginHorizontal: Spacing.lg,
+    marginTop: Spacing.md,
+  },
+  mapText: {
+    color: Colors.textMuted,
+    fontSize: 13,
+  },
 
-    distanceFromProvider: {
-      padding: Spacing.lg,
-      backgroundColor: Colors.surface,
-      borderWidth: 1,
-      borderColor: Colors.border,
-      borderRadius: Radius.lg,
-      marginHorizontal: Spacing.lg,
-      marginTop: Spacing.md,
-    },
-    distanceTitle: {
-      fontSize: 14,
-      fontWeight: '600',
-      color: Colors.text,
-      marginBottom: Spacing.xs,
-    },
-    distanceValue: {
-      color: Colors.text,
-      fontSize: 14,
-    },
+  // Distance Card (customer view)
+  distanceCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.xl,
+    padding: Spacing.xl,
+    marginBottom: Spacing.lg,
+    ...Shadow.md,
+    alignItems: 'center',
+  },
+  distanceTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.text,
+    marginBottom: Spacing.xs,
+    textAlign: 'center',
+  },
+  distanceValue: {
+    color: Colors.textMuted,
+    fontSize: 14,
+    textAlign: 'center',
+  },
 
-    center: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    loadingText: {
-      color: Colors.textSecondary,
-      fontSize: 14,
-      marginHorizontal: 20,
-    },
-    errorContainer: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: 40,
-    },
-    errorText: {
-      color: Colors.textMuted,
-      fontSize: 16,
-      marginHorizontal: 20,
-    },
-    retryButton: {
-      marginTop: 16,
-      backgroundColor: Colors.primary,
-      paddingVertical: 10,
-      paddingHorizontal: 20,
-      borderRadius: 10,
-    },
-    retryText: {
-      color: '#fff',
-      fontSize: 14,
-      fontWeight: '600',
-    },
-  });
+  // Customer View
+  customerView: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.xl,
+  },
+  customerTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: Colors.text,
+    marginBottom: Spacing.sm,
+  },
+  customerSubtitle: {
+    color: Colors.textMuted,
+    fontSize: 14,
+  },
+
+  // Bottom FAB
+  fab: {
+    position: 'absolute',
+    bottom: Spacing.xl + 16,
+    right: Spacing.xl,
+    ...Fab,
+  },
+
+  // Error Text
+  errorText: {
+    color: Colors.error,
+    marginTop: Spacing.lg,
+    textAlign: 'center',
+    fontSize: 14,
+  },
+
+  // Loading
+  loadingSpinner: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    color: Colors.textSecondary,
+    fontSize: 14,
+    marginHorizontal: 20,
+    marginTop: Spacing.md,
+  },
+});

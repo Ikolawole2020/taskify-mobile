@@ -13,7 +13,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import API, { tokenStorage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { Colors, formatPrice } from '../../constants/theme';
+import { Colors, formatPrice, Radius } from '../../constants/theme';
 
 export default function DashboardTab() {
   const styles = getStyles();
@@ -52,18 +52,38 @@ export default function DashboardTab() {
     fetchData();
   };
 
-  const pendingBookings = bookings.filter((b) => b.status === 'PENDING');
-  const acceptedBookings = bookings.filter((b) => b.status === 'ACCEPTED');
-  const completedBookings = bookings.filter((b) => b.status === 'COMPLETED');
+  const pendingBookings = bookings.filter((b: any) => b.status === 'PENDING');
+  const acceptedBookings = bookings.filter((b: any) => b.status === 'ACCEPTED');
+  const completedBookings = bookings.filter((b: any) => b.status === 'COMPLETED');
 
-  const totalEarnings = completedBookings.reduce((sum, b) => sum + Number(b.price || 0), 0);
+  const totalEarnings = completedBookings.reduce((sum: number, b: any) => sum + Number(b.price || 0), 0);
   const activeServices = services.filter((s: any) => s.is_active).length;
 
   const stats = [
-    { label: 'Pending', value: pendingBookings.length.toString(), icon: 'time-outline' as const, color: Colors.amber },
-    { label: 'Active Jobs', value: acceptedBookings.length.toString(), icon: 'sync-outline' as const, color: Colors.blueLight },
-    { label: 'Completed', value: completedBookings.length.toString(), icon: 'checkmark-circle-outline' as const, color: Colors.emerald },
-    { label: 'Earnings', value: formatPrice(totalEarnings), icon: 'wallet-outline' as const, color: Colors.text },
+    {
+      label: 'Pending',
+      value: pendingBookings.length.toString(),
+      icon: 'time-outline' as const,
+      color: Colors.accent,
+    },
+    {
+      label: 'Active Jobs',
+      value: acceptedBookings.length.toString(),
+      icon: 'sync-outline' as const,
+      color: Colors.primary,
+    },
+    {
+      label: 'Completed',
+      value: completedBookings.length.toString(),
+      icon: 'checkmark-circle-outline' as const,
+      color: Colors.emerald,
+    },
+    {
+      label: 'Earnings',
+      value: formatPrice(totalEarnings),
+      icon: 'wallet-outline' as const,
+      color: Colors.text,
+    },
   ];
 
   return (
@@ -94,7 +114,11 @@ export default function DashboardTab() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={Colors.primary}
+            />
           }
         >
           {/* Stats Grid */}
@@ -117,8 +141,8 @@ export default function DashboardTab() {
               style={styles.actionCard}
               onPress={() => router.push('/service-create' as any)}
             >
-              <View style={[styles.actionIcon, { backgroundColor: 'rgba(37, 99, 235, 0.1)' }]}>
-                <Ionicons name="add-circle-outline" size={20} color={Colors.blueLight} />
+              <View style={[styles.actionIcon, { backgroundColor: `rgba(${Math.floor(139)}, ${Math.floor(92)}, ${Math.floor(246)}, 0.1)` }]}>
+                <Ionicons name="add-circle-outline" size={20} color={Colors.primary} />
               </View>
               <Text style={styles.actionTitle}>Add Service</Text>
               <Text style={styles.actionSubtitle}>Create a new listing</Text>
@@ -128,11 +152,13 @@ export default function DashboardTab() {
               style={styles.actionCard}
               onPress={() => router.push('/(tabs)/services')}
             >
-              <View style={[styles.actionIcon, { backgroundColor: 'rgba(52, 211, 153, 0.1)' }]}>
+              <View style={[styles.actionIcon, { backgroundColor: `rgba(${Math.floor(16)}, ${Math.floor(185)}, ${Math.floor(129)}, 0.1)` }]}>
                 <Ionicons name="construct-outline" size={20} color={Colors.emerald} />
               </View>
               <Text style={styles.actionTitle}>Manage Services</Text>
-              <Text style={styles.actionSubtitle}>{activeServices} active · {services.length} total</Text>
+              <Text style={styles.actionSubtitle}>
+                {activeServices} active · {services.length} total
+              </Text>
             </TouchableOpacity>
           </View>
 
@@ -170,7 +196,7 @@ export default function DashboardTab() {
                   </View>
                   <View style={styles.reviewArrow}>
                     <Text style={styles.reviewArrowText}>Review</Text>
-                    <Ionicons name="chevron-forward" size={14} color={Colors.blueLight} />
+                    <Ionicons name="chevron-forward" size={14} color={Colors.primary} />
                   </View>
                 </TouchableOpacity>
               ))}
@@ -218,111 +244,177 @@ export default function DashboardTab() {
 
 const getStyles = () =>
   StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 8,
-  },
-  headerTitle: { fontSize: 24, fontWeight: '900', color: Colors.text, letterSpacing: -0.5 },
-  headerSubtitle: { fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
-  notifButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  notifDot: {
-    position: 'absolute',
-    top: 9,
-    right: 9,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: Colors.primary,
-  },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  scrollContent: { padding: 16, paddingBottom: 40 },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 24 },
-  statCard: {
-    width: '48%',
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 16,
-    padding: 14,
-  },
-  statIconRow: { marginBottom: 6 },
-  statValue: { fontSize: 20, fontWeight: '800' },
-  statLabel: { fontSize: 11, color: Colors.textSecondary, marginTop: 2 },
-  sectionTitle: { fontSize: 17, fontWeight: '800', color: Colors.text, marginBottom: 12 },
-  quickActions: { flexDirection: 'row', gap: 10, marginBottom: 24 },
-  actionCard: {
-    flex: 1,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 16,
-    padding: 12,
-  },
-  actionIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  actionTitle: { fontSize: 13, fontWeight: '700', color: Colors.text },
-  actionSubtitle: { fontSize: 10, color: Colors.textSecondary, marginTop: 2 },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  viewAllText: { fontSize: 12, color: Colors.blueLight, fontWeight: '600' },
-  emptyBox: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 14,
-    padding: 16,
-    alignItems: 'center',
-    marginBottom: 20,
-    gap: 6,
-  },
-  emptyText: { fontSize: 12, color: Colors.textSecondary, textAlign: 'center' },
-  bookingList: { gap: 10, marginBottom: 24 },
-  bookingCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 14,
-    padding: 14,
-  },
-  bookingInfo: { flex: 1, marginRight: 10 },
-  bookingTitle: { fontSize: 14, fontWeight: '700', color: Colors.text },
-  bookingMeta: { fontSize: 11, color: Colors.textSecondary, marginTop: 3 },
-  reviewArrow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  reviewArrowText: { fontSize: 11, color: Colors.blueLight, fontWeight: '600' },
-  inProgressBadge: {
-    backgroundColor: 'rgba(59, 130, 246, 0.1)',
-    borderColor: 'rgba(59, 130, 246, 0.3)',
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  inProgressText: { fontSize: 10, color: Colors.blueLight, fontWeight: '700' },
-});
+    container: { flex: 1, backgroundColor: Colors.background },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: Spacing.lg,
+      paddingTop: 12,
+      paddingBottom: 8,
+    },
+    headerTitle: {
+      fontSize: 24,
+      fontWeight: '900',
+      color: Colors.text,
+      letterSpacing: -0.5,
+    },
+    headerSubtitle: {
+      fontSize: 12,
+      color: Colors.textSecondary,
+      marginTop: 2,
+    },
+    notifButton: {
+      width: 40,
+      height: 40,
+      borderRadius: Radius.md,
+      backgroundColor: Colors.surface,
+      borderWidth: 1,
+      borderColor: Colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    notifDot: {
+      position: 'absolute',
+      top: 9,
+      right: 9,
+      width: 7,
+      height: 7,
+      borderRadius: 3.5,
+      backgroundColor: Colors.primary,
+    },
+    scrollContent: { padding: Spacing.lg, paddingBottom: Spacing.xl },
+    statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, marginBottom: Spacing.xl },
+    statCard: {
+      width: '48%',
+      backgroundColor: Colors.surface,
+      borderWidth: 1,
+      borderColor: Colors.border,
+      borderRadius: Radius.lg,
+      padding: Spacing.md,
+    },
+    statIconRow: { marginBottom: Spacing.xs },
+    statValue: {
+      fontSize: 22,
+      fontWeight: '800',
+    },
+    statLabel: {
+      fontSize: 11,
+      color: Colors.textSecondary,
+      marginTop: Spacing.xs,
+    },
+    sectionTitle: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: Colors.text,
+      marginBottom: Spacing.md,
+    },
+    quickActions: {
+      flexDirection: 'row',
+      gap: Spacing.md,
+      marginBottom: Spacing.xl,
+    },
+    actionCard: {
+      flex: 1,
+      backgroundColor: Colors.surface,
+      borderWidth: 1,
+      borderColor: Colors.border,
+      borderRadius: Radius.lg,
+      padding: Spacing.md,
+    },
+    actionIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: Radius.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: Spacing.sm,
+    },
+    actionTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: Colors.text,
+    },
+    actionSubtitle: {
+      fontSize: 10,
+      color: Colors.textSecondary,
+      marginTop: Spacing.xs,
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: Spacing.md,
+    },
+    viewAllText: {
+      fontSize: 12,
+      color: Colors.primary,
+      fontWeight: '600',
+    },
+    emptyBox: {
+      backgroundColor: Colors.surface,
+      borderWidth: 1,
+      borderColor: Colors.border,
+      borderRadius: Radius.lg,
+      padding: Spacing.lg,
+      alignItems: 'center',
+      marginBottom: Spacing.md,
+      gap: Spacing.sm,
+    },
+    emptyText: {
+      fontSize: 12,
+      color: Colors.textSecondary,
+      textAlign: 'center',
+    },
+    bookingList: { gap: Spacing.md, marginBottom: Spacing.xl },
+    bookingCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: Colors.surface,
+      borderWidth: 1,
+      borderColor: Colors.border,
+      borderRadius: Radius.lg,
+      padding: Spacing.md,
+    },
+    bookingInfo: { flex: 1, marginRight: Spacing.md },
+    bookingTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: Colors.text,
+    },
+    bookingMeta: {
+      fontSize: 11,
+      color: Colors.textSecondary,
+      marginTop: Spacing.xs,
+    },
+    reviewArrow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.xs,
+    },
+    reviewArrowText: {
+      fontSize: 11,
+      color: Colors.primary,
+      fontWeight: '600',
+    },
+    inProgressBadge: {
+      backgroundColor: `rgba(${Math.floor(59)}, ${Math.floor(130)}, ${Math.floor(246)}, 0.1)`,
+      borderColor: `rgba(${Math.floor(59)}, ${Math.floor(130)}, ${Math.floor(246)}, 0.3)`,
+      borderWidth: 1,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: Radius.md,
+    },
+    inProgressText: {
+      fontSize: 10,
+      color: Colors.primary,
+      fontWeight: '700',
+    },
+    emptyBoxLarge: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: Spacing.xl,
+    },
+  });

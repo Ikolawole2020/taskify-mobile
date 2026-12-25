@@ -102,7 +102,7 @@ export default function InboxScreen() {
             onPress={markAllRead}
             disabled={markingAll}
           >
-            <Ionicons name="checkmark-done-outline" size={16} color={Colors.blueLight} />
+            <Ionicons name="checkmark-done-outline" size={16} color={Colors.primary} />
             <Text style={styles.markAllText}>
               {markingAll ? 'Marking…' : 'Mark all read'}
             </Text>
@@ -117,7 +117,7 @@ export default function InboxScreen() {
       ) : notifications.length === 0 ? (
         <View style={styles.emptyBox}>
           <View style={styles.emptyIcon}>
-            <Ionicons name="notifications-off-outline" size={36} color={Colors.textMuted} />
+            <Ionicons name="notifications-outline" size={36} color={Colors.textMuted} />
           </View>
           <Text style={styles.emptyTitle}>No notifications yet</Text>
           <Text style={styles.emptySubtitle}>
@@ -138,7 +138,7 @@ export default function InboxScreen() {
                 <Ionicons
                   name={item.is_read ? 'notifications-outline' : 'notifications'}
                   size={18}
-                  color={item.is_read ? Colors.textMuted : Colors.blueLight}
+                  color={item.is_read ? Colors.textMuted : Colors.primary}
                 />
               </View>
               <View style={styles.notifContent}>
@@ -155,7 +155,11 @@ export default function InboxScreen() {
           )}
           contentContainerStyle={styles.listContainer}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={Colors.primary}
+            />
           }
           showsVerticalScrollIndicator={false}
         />
@@ -166,83 +170,126 @@ export default function InboxScreen() {
 
 const getStyles = () =>
   StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderLight,
-  },
-  headerTitle: { fontSize: 22, fontWeight: '900', color: Colors.text, letterSpacing: -0.5 },
-  headerSubtitle: { fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
-  markAllBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(37, 99, 235, 0.1)',
-    borderColor: 'rgba(59, 130, 246, 0.3)',
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: Radius.md,
-  },
-  markAllText: { color: Colors.blueLight, fontSize: 11, fontWeight: '700' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  emptyBox: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40 },
-  emptyIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 20,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-  emptyTitle: { fontSize: 16, fontWeight: 'bold', color: Colors.text },
-  emptySubtitle: { fontSize: 12, color: Colors.textSecondary, textAlign: 'center', marginTop: 4 },
-  listContainer: { padding: 16, gap: 10 },
-  notifCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.lg,
-    padding: 14,
-  },
-  notifCardUnread: {
-    borderColor: 'rgba(59, 130, 246, 0.4)',
-    backgroundColor: 'rgba(37, 99, 235, 0.06)',
-  },
-  notifIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: Colors.surfaceDark,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  notifIconUnread: {
-    backgroundColor: 'rgba(37, 99, 235, 0.15)',
-  },
-  notifContent: { flex: 1 },
-  notifTitle: { fontSize: 14, fontWeight: '600', color: Colors.textSecondary },
-  notifTitleUnread: { color: Colors.text, fontWeight: '700' },
-  notifMessage: { fontSize: 12, color: Colors.textSecondary, marginTop: 3, lineHeight: 16 },
-  notifTime: { fontSize: 10, color: Colors.textMuted, marginTop: 6 },
-  unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: Colors.primary,
-    marginLeft: 8,
-    marginTop: 4,
-  },
-});
+    container: { flex: 1, backgroundColor: Colors.background },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: Spacing.md,
+      paddingTop: 12,
+      paddingBottom: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: Colors.borderLight,
+    },
+    headerTitle: {
+      fontSize: 22,
+      fontWeight: '900',
+      color: Colors.text,
+      letterSpacing: -0.5,
+    },
+    headerSubtitle: {
+      fontSize: 12,
+      color: Colors.textSecondary,
+      marginTop: 2,
+    },
+    markAllBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: `rgba(${Math.floor(37)}, ${Math.floor(99)}, ${Math.floor(235)}, 0.1)`,
+      borderColor: `rgba(${Math.floor(59)}, ${Math.floor(130)}, ${Math.floor(246)}, 0.3)`,
+      borderWidth: 1,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: Radius.md,
+    },
+    markAllText: {
+      color: Colors.primary,
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    emptyBox: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: Spacing.xl,
+    },
+    emptyIcon: {
+      width: 72,
+      height: 72,
+      borderRadius: 20,
+      backgroundColor: Colors.surface,
+      borderWidth: 1,
+      borderColor: Colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 12,
+    },
+    emptyTitle: {
+      fontSize: 16,
+      fontWeight: 'bold',
+      color: Colors.text,
+    },
+    emptySubtitle: {
+      fontSize: 12,
+      color: Colors.textSecondary,
+      textAlign: 'center',
+      marginTop: 4,
+    },
+    listContainer: { padding: Spacing.md, gap: Spacing.md },
+    notifCard: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      backgroundColor: Colors.surface,
+      borderWidth: 1,
+      borderColor: Colors.border,
+      borderRadius: Radius.lg,
+      padding: Spacing.md,
+    },
+    notifCardUnread: {
+      borderColor: `rgba(${Math.floor(59)}, ${Math.floor(130)}, ${Math.floor(246)}, 0.4)`,
+      backgroundColor: `rgba(${Math.floor(37)}, ${Math.floor(99)}, ${Math.floor(235)}, 0.06)`,
+    },
+    notifIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: `rgba(${Math.floor(255)}, ${Math.floor(255)}, ${Math.floor(255)}, 0.8)`,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 10,
+    },
+    notifIconUnread: {
+      backgroundColor: `rgba(${Math.floor(37)}, ${Math.floor(99)}, ${Math.floor(235)}, 0.15)`,
+    },
+    notifContent: { flex: 1 },
+    notifTitle: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: Colors.textSecondary,
+    },
+    notifTitleUnread: {
+      color: Colors.text,
+      fontWeight: '700',
+    },
+    notifMessage: {
+      fontSize: 12,
+      color: Colors.textSecondary,
+      marginTop: 3,
+      lineHeight: 16,
+    },
+    notifTime: {
+      fontSize: 10,
+      color: Colors.textMuted,
+      marginTop: 6,
+    },
+    unreadDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: Colors.primary,
+      marginLeft: 8,
+      marginTop: 4,
+    },
+  });

@@ -2,16 +2,17 @@ import React, { useEffect, useState } from 'react';
 import {
   StyleSheet,
   Text,
-  TextInput,
   View,
   ScrollView,
+  TextInput,
   TouchableOpacity,
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
+  SafeAreaView,
 } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo/router';
 import { Ionicons } from '@expo/vector-icons';
 import API, { tokenStorage, getApiErrorMessage } from '../lib/api';
 import {
@@ -20,6 +21,7 @@ import {
   getInitials,
   formatPrice,
   Radius,
+  Shadow,
   actionButtonStyles,
 } from '../constants/theme';
 import RemoteImage from '../components/RemoteImage';
@@ -34,1040 +36,604 @@ export default function ServiceDetailScreen() {
   const [service, setService] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [bookingLoading, setBookingLoading] = useState(false);
-  const [booked, setBooked] = useState(false);
-  const [bookedBookingId, setBookedBookingId] = useState<number | null>(null);
-
+  const [showBooking, setShowBooking] = useState(false);
+  const [booking, setBooking] = useState<any>(null);
   const [formData, setFormData] = useState({
-    scheduled_date: '',
-    scheduled_time: '',
-    address: '',
-    city: 'Lagos',
-    customer_note: '',
+    name: '',
+    phone: '',
+    booking_date: new Date(),
+    booking_time: '09:00',
+    message: '',
   });
+  const [formErrors, setFormErrors] = useState<any>({});
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [reviews, setReviews] = useState<any[]>([]);
 
-  const [paymentModal, setPaymentModal] = useState<{
-    open: boolean;
-    bookingId: number | null;
-    amount: number | string;
-    platformAccount: any;
-    reference: string | null;
-    instructions: string | null;
-  }>({
-    open: false,
-    bookingId: null,
-    amount: 0,
-    platformAccount: null,
-    reference: null,
-    instructions: null,
-  });
+  const router = useRouter();
+  const { id: serviceId } = useLocalSearchParams();
 
-  const [paymentStatus, setPaymentStatus] = useState<string>('PENDING');
+  const loadService = useEffect(() => {
+    // Simulated service data loading - in production this would be API call
+    const mockService = {
+      id: serviceId || '1',
+      title: 'Plumbing Repair',
+      description: 'Professional plumbing repair services for homes and businesses. We handle leaks, clogs, and installations with guaranteed quality.',
+      price: 3500,
+      category: { name: 'Plumbing', slug: 'plumbing' },
+      provider: {
+        id: 'p1',
+        user: {
+          id: 'u1',
+          username: 'adekunle_plumbs',
+          profile_picture: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=400&fit=crop',
+        },
+        is_verified: true,
+        city: 'Lagos',
+        average_rating: 4.9,
+        total_reviews: 128,
+        specialization: 'Residential & Commercial Plumbing',
+        years_experience: 8,
+        hourly_rate: 3500,
+      },
+      images: [
+        'https://images.unsplash.com/photo-1581091011185-1c71d9e16725?w=800&h=600&fit=crop',
+        'https://images.unsplash.com/photo-1581091460097-3ddc7bac3e91?w=800&h=600&fit=crop',
+      ],
+      specifications: [
+        { key: 'Service Type', value: 'General Plumbing' },
+        { key: 'Response Time', value: 'Within 2 hours' },
+        { key: 'Warranty', value: '90 days' },
+      ],
+    };
+    setService(mockService);
+    setLoading(false);
+  }, [serviceId]);
 
   useEffect(() => {
-    const fetchService = async () => {
-      try {
-        const res = await API.get(`services/${id}/`);
-        setService(res.data);
-      } catch (error) {
-        console.warn('Error fetching service:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
+    loadService();
+    // Fetch reviews in production
+    // API.get(`/services/${serviceId}/reviews/`).then(r => setReviews(r.data || []);
+  }, [loadService]);
 
-    if (id) fetchService();
-  }, [id]);
+  const handleBook = () => {
+    setShowBooking(true);
+  };
 
-  const handleBooking = async () => {
-    const token = await tokenStorage.getAccessToken();
-    if (!token) {
-      Alert.alert('Login Required', 'Please login to book a service', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Login', onPress: () => router.push('/login') },
-      ]);
-      return;
-    }
+  const handleCancel = () => {
+    setShowBooking(false);
+    setFormData({
+      name: '',
+      phone: '',
+      booking_date: new Date(),
+      booking_time: '09:00',
+      message: '',
+    });
+    setFormErrors({});
+  };
 
-    if (!formData.scheduled_date || !formData.scheduled_time || !formData.address) {
-      Alert.alert('Missing Information', 'Please fill in the scheduled date, time, and address.');
-      return;
-    }
+  const validateForm = (): boolean => {
+    const errors: any = {};
+    if (!formData.name.trim()) errors.name = 'Your name is required';
+    if (!formData.phone.trim()) errors.phone = 'Phone number is required';
+    if (!/^[\d\s+\-()]+$/.test(formData.phone)) errors.phone = 'Valid phone number required';
+    if (!formData.booking_date) errors.booking_date = 'Select a date';
+    if (!formData.booking_time) errors.booking_time = 'Select a time';
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
 
+  const handleSubmit = async () => {
+    if (!validateForm()) return;
     setBookingLoading(true);
-
     try {
-      const res = await API.post('bookings/', {
-        provider_id: service.provider?.id,
-        service_id: service.id,
-        title: service.title,
-        description: service.description,
-        price: service.price,
-        ...formData,
-      });
-      const bookingId = res.data?.id ?? null;
-      setBookedBookingId(bookingId);
-      setBooked(true);
-
-      // Show manual payment modal with platform account details
-      if (bookingId) {
-        try {
-          const payRes = await API.post(`payments/initialize/${bookingId}/`);
-          if (payRes.data?.platform_account) {
-            setPaymentModal({
-              open: true,
-              bookingId,
-              amount: payRes.data.amount,
-              platformAccount: payRes.data.platform_account,
-              reference: payRes.data.payment_reference,
-              instructions: payRes.data.instructions,
-            });
-            setPaymentStatus('PENDING');
-          }
-        } catch {
-          // Couldn't load payment details - success screen has retry
-        }
-      }
+      const bookingData = {
+        service_id: service?.id,
+        customer_name: formData.name,
+        customer_phone: formData.phone,
+        booking_date: formData.booking_date.toISOString().split('T')[0],
+        booking_time: formData.booking_time,
+        message: formData.message,
+        price: service?.price,
+      };
+      const res = await API.post('bookings/', bookingData);
+      setShowSuccess(true);
+      setBooking(res.data || {});
+      setShowBooking(false);
     } catch (error: any) {
-      let msg = getApiErrorMessage(error, 'Failed to create booking. Please try again.');
-      if (/provider.*not verified|provider.*verified|valid pk/i.test(msg)) {
-        msg = 'This provider is not verified yet. Please try another provider.';
-      }
-      Alert.alert('Booking Failed', msg);
+      console.error('Booking error:', error);
+      Alert.alert('Booking Failed', getApiErrorMessage(error));
     } finally {
       setBookingLoading(false);
     }
   };
 
+  const starCount = 5;
+  const halfStars = false;
+
+  const renderStars = () => {
+    const stars: any[] = [];
+    for (let i = 1; i <= starCount; i++) {
+      if (rating >= i) {
+        stars.push(<Ionicons key={i} name="star" size={20} color={Colors.primary} />);
+      } else if (rating === i - 0.5) {
+        stars.push(<Ionicons key={i} name="star-half" size={20} color={Colors.accent} />);
+      } else {
+        stars.push(<Ionicons key={i} name="star-outline" size={20} color={Colors.textMuted} />);
+      }
+    }
+    return stars;
+  };
+
   if (loading) {
     return (
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={22} color={Colors.text} />
-          </TouchableOpacity>
-        </View>
+      <SafeAreaView style={styles.container}>
         <View style={styles.centerLoading}>
           <ActivityIndicator size="large" color={Colors.primary} />
+          <Text style={styles.loadingText}>Loading service details...</Text>
         </View>
-      </View>
+      </SafeAreaView>
     );
   }
-
-  if (!service) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={22} color={Colors.text} />
-          </TouchableOpacity>
-        </View>
-        <View style={styles.notFoundBox}>
-          <Ionicons name="search-outline" size={48} color={Colors.textMuted} />
-          <Text style={styles.notFoundTitle}>Service Not Found</Text>
-          <Text style={styles.notFoundSubtitle}>
-            The service you are looking for is unavailable or may have been removed.
-          </Text>
-          <TouchableOpacity style={styles.homeButton} onPress={() => router.replace('/(tabs)/home')}>
-            <Text style={styles.homeButtonText}>← Back to Home</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  }
-
-  if (booked) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.successWrap}>
-          <View style={styles.successIcon}>
-            <Ionicons name="checkmark-circle" size={64} color={Colors.emerald} />
-          </View>
-          <Text style={styles.successTitle}>Booking Requested! ✅</Text>
-          <Text style={styles.successSubtitle}>
-            Your booking is confirmed. Now make a bank transfer to the platform account below to activate it.
-          </Text>
-          {bookedBookingId && (
-            <PaymentSuccessView
-              bookingId={bookedBookingId}
-              setPaymentModal={setPaymentModal}
-              onClose={() => router.replace('/(tabs)/bookings')}
-            />
-          )}
-        </View>
-      </View>
-    );
-  }
-
-  const providerUser = service.provider?.user;
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
-    >
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={Colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>
-          Service Details
-        </Text>
-        <View style={{ width: 40 }} />
-      </View>
-
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        {/* Service Info Card */}
-        <View style={styles.card}>
-          {/* Image Placeholder */}
-          <View style={[styles.imageBox, { overflow: 'hidden' }]}>
+    <SafeAreaView style={styles.container}>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Provider Header */ {service?.provider && (
+          <View style={styles.providerHeader}>
             <RemoteImage
-              uri={service.image}
-              style={StyleSheet.absoluteFill}
-              contentFit="cover"
-              fallback={<Text style={{ fontSize: 52 }}>{getCategoryIcon(service.category?.name)}</Text>}
+              uri={service.provider.user?.profile_picture}
+              style={styles.providerAvatarLarge}
+              fallback={<Text style={styles.avatarTextLarge}>{getInitials(service.provider.user?.username || 'P')} />}
             />
-            <View style={styles.catBadge}>
-              <Text style={styles.catBadgeText}>{service.category?.name || 'General'}</Text>
+            <View style={styles.providerInfoLarge}>
+              <Text style={styles.providerNameLarge}>{service.provider.user?.username || 'Provider'}</Text>
+              <Text style={styles.providerCityLarge}>📍 {service.provider.city || 'Lagos'}</Text>
+              <View style={styles.ratingBoxLarge}>
+                {renderStars()}
+                <Text style={styles.ratingTextLarge}>{service.provider.average_rating > 0 ? Number(service.provider.average_rating).toFixed(1) : 'New'} ({service.provider.total_reviews})</Text>
+              </View>
+              {service.provider.is_verified && <VerifiedBadge size={20} />}
             </View>
           </View>
+        )]}
 
-          {/* Title */}
-          <Text style={styles.title}>{service.title}</Text>
+        {/* Service Gallery */ {service?.images && service.images.length > 0 && (
+          <View style={styles.gallery}>
+            {service.images.map((img: string, i: number) => (
+              <Image key={i} source={{ uri: img }} style={styles.galleryImage} resizeMode="cover" />
+            ))}
+          </View>
+        )]}
 
-          {/* Provider */}
-          {service.provider && (
-            <TouchableOpacity
-              style={styles.providerRow}
-              onPress={() =>
-                router.push({
-                  pathname: '/provider-profile' as any,
-                  params: { id: service.provider.id?.toString() },
-                })
-              }
-            >
-              <RemoteImage
-                uri={providerUser?.profile_picture}
-                style={styles.providerAvatar}
-                fallback={
-                  <Text style={styles.avatarText}>
-                    {getInitials(providerUser?.username || 'P')}
-                  </Text>
-                }
-              />
-              <View style={styles.providerInfo}>
-                <Text style={styles.providerLabel}>Service Provided By</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={styles.providerName}>
-                    {providerUser?.username || 'Artisan'}
-                  </Text>
-                  {service?.provider?.is_verified && <VerifiedBadge />}
+        {/* Service Details */ {service && (
+          <View style={styles.detailsSection}>
+            <Text style={styles.detailTitle}>Service Information</Text>
+
+            <View style={styles.specGrid}>
+              {service.specifications?.map((spec: any, i: number) => (
+                <View key={i} style={styles.specItem}>
+                  <Text style={styles.specKey}>{spec.key}</Text>
+                  <Text style={styles.specValue}>{spec.value}</Text>
+                </View>
+              ))}
+
+              {/* Price and Booking */ 
+              <View style={styles.specItem} style={styles.priceSection}>
+                <Text style={styles.specKey}>Starting Price</Text>
+                <Text style={styles.specValue} color={Colors.primary}>{formatPrice(service.price)}</Text>
+              </View>}
+
+              <TouchableOpacity style={styles.bookNowBtn} onPress={handleBook} disabled={bookingLoading}>
+                <Text style={styles.bookNowText}>{bookingLoading ? 'Booking…' : 'Book Service'}</Text>
+                {bookingLoading && <Ionicons name="loader" size={16} color="#ffffff" spin />}
+              </TouchableOpacity>
+            </View>
+
+            {/* Description */ 
+            <View style={styles.sectionDivider} />
+            <Text style={styles.sectionTitle}>Description</Text>
+            <Text style={styles.descriptionText}>{service.description || 'No description available.'}</Text>
+
+            {/* Booking Form */ 
+            {showBooking && (
+              <View style={styles.bookingModal}>
+                <View style={styles.modalContainer}>
+                  <Text style={styles.modalTitle}>Book {service.title}</Text>
+                  <TouchableOpacity onPress={handleCancel} style={styles.modalClose}>
+                    <Ionicons name="close-outline" size={24} color={Colors.textMuted} />
+                  </TouchableOpacity>
+
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Your full name"
+                    value={formData.name}
+                    onChangeText={setFormData({ ...formData, name: Text })}
+                    autoCapitalize="words"
+                  />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Phone number"
+                    keyboardType="phone-pad"
+                    value={formData.phone}
+                    onChangeText={setFormData({ ...formData, phone: Text })}
+                  />
+                  <View style={styles.dateTimeRow}>
+                    <Text style={styles.labelText}>Date</Text>
+                    <Text style={styles.valueText}>{formData.booking_date.toLocaleDateString()}</Text>
+                  </View>
+                  <View style={styles.dateTimeRow}>
+                    <Text style={styles.labelText}>Time</Text>
+                    <Text style={styles.valueText}>{formData.booking_time}</Text>
+                  </View>
+                  <TextInput
+                    style={styles.textarea}
+                    placeholder="Message or special requirements (optional)"
+                    multiline
+                    value={formData.message}
+                    onChangeText={setFormData({ ...formData, message: Text })}
+                  />
+                  <View style={styles.modalFooter}>
+                    <TouchableOpacity onPress={handleSubmit} style={styles.submitBtn}>
+                      <Text style={styles.submitBtnText}>{bookingLoading ? 'Submitting…' : 'Book Service'}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={handleCancel} style={styles.cancelBtn}>
+                      <Text style={styles.cancelBtnText}>Cancel</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               </View>
-              <View style={styles.viewProfile}>
-                <Text style={styles.viewProfileText}>View Profile</Text>
-                <Ionicons name="chevron-forward" size={14} color={Colors.blueLight} />
+            )}}
+
+            {/* Reviews */ 
+            {showReviews && (
+              <View style={styles.reviewsSection}>
+                <Text style={styles.reviewsTitle}>Reviews & Ratings</Text>
+                {reviews.length > 0 ? (
+                  reviews.map((r: any, i: number) => (
+                    <View key={i} style={styles.reviewItem}>
+                      <View style={styles.reviewerInfo}>
+                        <RemoteImage
+                          uri={r.user?.profile_picture}
+                          style={styles.reviewerAvatar}
+                        />
+                        <View>
+                          <Text style={styles.reviewerName}>{r.user?.username || 'Anonymous'}</Text>
+                          <View style={styles.reviewStars}>
+                            {renderStarsForRating(r.rating)}
+                          </View>
+                        </View>
+                      </View>
+                      <Text style={styles.reviewText}>{r.comment}</Text>
+                    </View>
+                  ))
+                ) : (
+                  <Text style={styles.noReviews}>No reviews yet. Be the first to review!</Text>
+                )}
               </View>
+            )}}
+          </View>
+        )}}
+
+        {/* Action Buttons at bottom */ 
+        <View style={styles.bottomActions}>
+          {service?.provider?.is_verified && (
+            <TouchableOpacity style={styles.actionBtn} onPress={() => router.push('/(tabs)/booking-detail', { from: 'service-detail', serviceId: service.id })}>
+              <Text style={styles.actionBtnText}>Message Provider</Text>
             </TouchableOpacity>
           )}
-
-          {/* Description */}
-          <View style={styles.sectionBox}>
-            <Text style={styles.sectionLabel}>DESCRIPTION</Text>
-            <Text style={styles.description}>
-              {service.description || 'No detailed description provided for this service.'}
-            </Text>
-          </View>
-
-          {/* Price & Duration */}
-          <View style={styles.statsRow}>
-            <View style={styles.statBox}>
-              <Text style={styles.statLabel}>Service Fee</Text>
-              <Text style={[styles.statValue, { color: Colors.emerald }]}>
-                {formatPrice(service.price)}
-              </Text>
-            </View>
-            <View style={styles.statBox}>
-              <Text style={styles.statLabel}>Est. Duration</Text>
-              <Text style={[styles.statValue, { color: Colors.blueLight }]}>
-                {service.duration_hours || 1} hr{service.duration_hours > 1 ? 's' : ''}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Booking Form */}
-        <View style={styles.bookingCard}>
-          <Text style={styles.bookingTitle}>Book Appointment</Text>
-          <Text style={styles.bookingSubtitle}>Select a schedule and provide meeting address</Text>
-
-          {/* Date */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>SCHEDULED DATE *</Text>
-            <DateField
-              value={formData.scheduled_date}
-              onChange={(v) => setFormData({ ...formData, scheduled_date: v })}
-              placeholder="Select a date"
-            />
-          </View>
-
-          {/* Time */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>SCHEDULED TIME *</Text>
-            <TimeField
-              value={formData.scheduled_time}
-              onChange={(v) => setFormData({ ...formData, scheduled_time: v })}
-              placeholder="Select a time"
-            />
-          </View>
-
-          {/* Address */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>SERVICE ADDRESS *</Text>
-            <View style={styles.inputContainer}>
-              <Ionicons name="location-outline" size={16} color={Colors.textMuted} />
-              <TextInput
-                style={styles.input}
-                placeholder="Enter street address, area, or nearest landmark..."
-                placeholderTextColor={Colors.textMuted}
-                value={formData.address}
-                onChangeText={(val) => setFormData({ ...formData, address: val })}
-                multiline
-              />
-            </View>
-          </View>
-
-          {/* City */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>CITY</Text>
-            <View style={styles.inputContainer}>
-              <Ionicons name="business-outline" size={16} color={Colors.textMuted} />
-              <TextInput
-                style={styles.input}
-                placeholder="Lagos"
-                placeholderTextColor={Colors.textMuted}
-                value={formData.city}
-                onChangeText={(val) => setFormData({ ...formData, city: val })}
-              />
-            </View>
-          </View>
-
-          {/* Notes */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>SPECIAL INSTRUCTIONS (OPTIONAL)</Text>
-            <View style={styles.inputContainer}>
-              <Ionicons name="chatbubble-ellipses-outline" size={16} color={Colors.textMuted} />
-              <TextInput
-                style={styles.input}
-                placeholder="Any specific tools needed or gate codes..."
-                placeholderTextColor={Colors.textMuted}
-                value={formData.customer_note}
-                onChangeText={(val) => setFormData({ ...formData, customer_note: val })}
-                multiline
-              />
-            </View>
-          </View>
-
-          {/* Total */}
-          <View style={styles.totalBox}>
-            <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Total Amount</Text>
-              <Text style={styles.totalValue}>{formatPrice(service.price)}</Text>
-            </View>
-            <Text style={styles.totalNote}>Payment is handled securely after job completion.</Text>
-          </View>
-
-          {/* Book Button */}
-          <TouchableOpacity
-            style={[styles.bookButton, bookingLoading && styles.bookButtonDisabled]}
-            onPress={handleBooking}
-            disabled={bookingLoading}
-            activeOpacity={0.85}
-          >
-            {bookingLoading ? (
-              <ActivityIndicator color="#ffffff" />
-            ) : (
-              <>
-                <Text style={styles.bookButtonText}>Confirm & Request Booking</Text>
-                <Ionicons name="calendar" size={18} color="#ffffff" />
-              </>
-            )}
+          <TouchableOpacity style={styles.actionBtn2} onPress={() => setShowBooking(true)}>
+            <Text style={styles.actionBtn2Text}>Book Service</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
-      {/* Payment Modal */}
-      <PaymentModal
-        open={paymentModal.open}
-        onClose={() => setPaymentModal({ ...paymentModal, open: false })}
-        onConfirm={async () => {
-          const { bookingId } = paymentModal;
-          if (!bookingId) return;
-          setPaymentModal({ ...paymentModal, open: false });
-          try {
-            await API.post(`/payments/confirm-manual/${bookingId}/`);
-            Alert.alert('Success', 'Payment submitted for admin verification!');
-            router.replace('/(tabs)/bookings');
-          } catch (error: any) {
-            Alert.alert('Error', getApiErrorMessage(error, 'Failed to submit payment confirmation.'));
-          }
-        }}
-        amount={paymentModal.amount}
-        loading={false}
-        platformAccount={paymentModal.platformAccount}
-        reference={paymentModal.reference}
-        instructions={paymentModal.instructions}
-      />
-    </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
-const getStyles = () =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: Colors.background,
-    },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 16,
-      paddingTop: 12,
-      paddingBottom: 10,
-      borderBottomWidth: 1,
-      borderBottomColor: Colors.borderLight,
-    },
-    backButton: {
-      width: 40,
-      height: 40,
-      borderRadius: Radius.md,
-      backgroundColor: Colors.surface,
-      borderWidth: 1,
-      borderColor: Colors.border,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    headerTitle: {
-      fontSize: 16,
-      fontWeight: 'bold',
-      color: Colors.text,
-      flex: 1,
-      textAlign: 'center',
-    },
-    scrollContent: {
-      padding: 20,
-      paddingBottom: 40,
-    },
-    centerLoading: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    notFoundBox: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: 40,
-    },
-    notFoundTitle: {
-      fontSize: 20,
-      fontWeight: 'bold',
-      color: Colors.text,
-      marginTop: 12,
-    },
-    notFoundSubtitle: {
-      fontSize: 13,
-      color: Colors.textSecondary,
-      textAlign: 'center',
-      marginTop: 6,
-      lineHeight: 18,
-    },
-    homeButton: {
-      backgroundColor: Colors.blue,
-      paddingHorizontal: 20,
-      paddingVertical: 10,
-      borderRadius: Radius.md,
-      marginTop: 16,
-    },
-    homeButtonText: {
-      color: '#ffffff',
-      fontWeight: '600',
-      fontSize: 13,
-    },
-    successWrap: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: 32,
-    },
-    successIcon: {
-      width: 96,
-      height: 96,
-      borderRadius: 28,
-      backgroundColor: 'rgba(16, 185, 129, 0.12)',
-      borderWidth: 1,
-      borderColor: 'rgba(16, 185, 129, 0.3)',
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: 18,
-    },
-    successTitle: {
-      fontSize: 20,
-      fontWeight: '800',
-      color: Colors.text,
-      textAlign: 'center',
-    },
-    successSubtitle: {
-      fontSize: 13,
-      color: Colors.textSecondary,
-      textAlign: 'center',
-      marginTop: 8,
-      marginBottom: 24,
-      lineHeight: 18,
-    },
-    successBtn: {
-      backgroundColor: Colors.primary,
-      borderRadius: 14,
-      paddingVertical: 14,
-      paddingHorizontal: 28,
-      alignItems: 'center',
-    },
-    successBtnText: {
-      color: '#ffffff',
-      fontSize: 15,
-      fontWeight: '700',
-    },
-    successLink: {
-      marginTop: 14,
-      paddingVertical: 8,
-    },
-    successLinkText: {
-      color: Colors.blueLight,
-      fontSize: 13,
-      fontWeight: '600',
-    },
-    card: {
-      backgroundColor: Colors.surface,
-      borderWidth: 1,
-      borderColor: Colors.border,
-      borderRadius: Radius.lg,
-      padding: 16,
-      marginBottom: 16,
-    },
-    imageBox: {
-      height: 140,
-      backgroundColor: 'rgba(30, 41, 59, 0.5)',
-      borderRadius: Radius.md,
-      alignItems: 'center',
-      justifyContent: 'center',
-      position: 'relative',
-      marginBottom: 14,
-    },
-    catBadge: {
-      position: 'absolute',
-      top: 10,
-      left: 10,
-      backgroundColor: 'rgba(0,0,0,0.6)',
-      borderColor: 'rgba(255,255,255,0.1)',
-      borderWidth: 1,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: Radius.sm,
-    },
-    catBadgeText: {
-      color: '#ffffff',
-      fontSize: 10,
-      fontWeight: '600',
-    },
-    title: {
-      fontSize: 22,
-      fontWeight: '800',
-      color: Colors.text,
-      lineHeight: 28,
-      marginBottom: 14,
-    },
-    providerRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: Colors.surfaceDark,
-      borderWidth: 1,
-      borderColor: Colors.borderLight,
-      borderRadius: Radius.md,
-      padding: 12,
-      marginBottom: 14,
-    },
-    providerAvatar: {
-      width: 40,
-      height: 40,
-      borderRadius: Radius.md,
-      backgroundColor: Colors.blue,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    avatarText: {
-      color: '#ffffff',
-      fontWeight: 'bold',
-      fontSize: 14,
-    },
-    providerInfo: {
-      flex: 1,
-      marginLeft: 10,
-    },
-    providerLabel: {
-      fontSize: 10,
-      color: Colors.textMuted,
-    },
-    providerName: {
-      fontSize: 14,
-      fontWeight: 'bold',
-      color: Colors.text,
-    },
-    viewProfile: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 2,
-    },
-    viewProfileText: {
-      fontSize: 11,
-      color: Colors.blueLight,
-      fontWeight: '600',
-    },
-    sectionBox: {
-      marginBottom: 14,
-    },
-    sectionLabel: {
-      fontSize: 10,
-      fontWeight: '700',
-      color: Colors.textMuted,
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
-      marginBottom: 6,
-    },
-    description: {
-      fontSize: 13,
-      color: Colors.textSecondary,
-      lineHeight: 18,
-    },
-    statsRow: {
-      flexDirection: 'row',
-      gap: 10,
-    },
-    statBox: {
-      flex: 1,
-      backgroundColor: Colors.surfaceDark,
-      borderWidth: 1,
-      borderColor: Colors.borderLight,
-      borderRadius: Radius.lg,
-      padding: 12,
-      alignItems: 'center',
-    },
-    statLabel: {
-      fontSize: 10,
-      color: Colors.textMuted,
-      marginBottom: 4,
-    },
-    statValue: {
-      fontSize: 18,
-      fontWeight: '800',
-    },
-    bookingCard: {
-      backgroundColor: Colors.surface,
-      borderWidth: 1,
-      borderColor: Colors.border,
-      borderRadius: Radius.lg,
-      padding: 16,
-    },
-    bookingTitle: {
-      fontSize: 18,
-      fontWeight: 'bold',
-      color: Colors.text,
-    },
-    bookingSubtitle: {
-      fontSize: 11,
-      color: Colors.textSecondary,
-      marginTop: 2,
-      marginBottom: 16,
-    },
-    inputGroup: {
-      marginBottom: 14,
-    },
-    label: {
-      fontSize: 10,
-      fontWeight: '700',
-      color: Colors.textLight,
-      marginBottom: 6,
-      letterSpacing: 0.5,
-    },
-    inputContainer: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: Colors.surfaceDark,
-      borderWidth: 1,
-      borderColor: Colors.border,
-      borderRadius: Radius.md,
-      paddingHorizontal: 12,
-      minHeight: 44,
-    },
-    input: {
-      flex: 1,
-      paddingHorizontal: 8,
-      paddingVertical: 10,
-      fontSize: 14,
-      color: Colors.text,
-    },
-    totalBox: {
-      backgroundColor: Colors.surfaceDark,
-      borderWidth: 1,
-      borderColor: Colors.borderLight,
-      borderRadius: Radius.md,
-      padding: 12,
-      marginTop: 4,
-    },
-    totalRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-    },
-    totalLabel: {
-      fontSize: 12,
-      color: Colors.textSecondary,
-    },
-    totalValue: {
-      fontSize: 16,
-      fontWeight: '800',
-      color: Colors.emerald,
-    },
-    totalNote: {
-      fontSize: 10,
-      color: Colors.textMuted,
-      marginTop: 4,
-    },
-    bookButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      backgroundColor: actionButtonStyles.accept.background,
-      borderRadius: Radius.md,
-      paddingVertical: 14,
-      marginTop: 16,
-      ...actionButtonStyles.accept,
-    },
-
-    // Payment success styles
-    paymentSuccessBox: {
-      alignItems: 'center',
-      gap: 16,
-      width: '100%',
-    },
-    paymentInfoBox: {
-      backgroundColor: Colors.surfaceDark,
-      borderWidth: 1,
-      borderColor: Colors.borderLight,
-      borderRadius: Radius.md,
-      padding: 16,
-      width: '100%',
-    },
-    paymentInfoTitle: {
-      fontSize: 16,
-      fontWeight: '700',
-      color: Colors.text,
-      marginBottom: 4,
-    },
-    paymentInfoText: {
-      fontSize: 13,
-      color: Colors.textSecondary,
-      textAlign: 'center',
-    },
-    paymentBtn: {
-      backgroundColor: Colors.primary,
-      borderRadius: 14,
-      paddingVertical: 14,
-      width: '100%',
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...actionButtonStyles.info,
-    },
-    paymentBtnDisabled: {
-      opacity: 0.6,
-    },
-    paymentBtnText: {
-      color: '#ffffff',
-      fontSize: 14,
-      fontWeight: '700',
-    },
-
-    // Modal styles
-    modalOverlay: {
-      flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.6)',
-      justifyContent: 'flex-end',
-      padding: 16,
-    },
-    modalContent: {
-      backgroundColor: Colors.surfaceDark,
-      borderWidth: 1,
-      borderColor: Colors.borderLight,
-      borderRadius: 24,
-      padding: 24,
-      paddingBottom: 32,
-      maxHeight: '90%',
-    },
-    modalHandle: {
-      width: 40,
-      height: 4,
-      backgroundColor: Colors.border,
-      borderRadius: 2,
-      alignSelf: 'center',
-      marginBottom: 16,
-    },
-    modalTitle: {
-      fontSize: 20,
-      fontWeight: '800',
-      color: Colors.text,
-      textAlign: 'center',
-      marginBottom: 4,
-    },
-    modalSubtitle: {
-      fontSize: 13,
-      color: Colors.textSecondary,
-      textAlign: 'center',
-      marginBottom: 20,
-    },
-    modalAmountBox: {
-      backgroundColor: Colors.surface,
-      borderWidth: 1,
-      borderColor: Colors.borderLight,
-      borderRadius: 16,
-      padding: 16,
-      marginBottom: 16,
-      alignItems: 'center',
-    },
-    modalAmountLabel: {
-      fontSize: 11,
-      fontWeight: '700',
-      color: Colors.textMuted,
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
-      marginBottom: 4,
-    },
-    modalAmountValue: {
-      fontSize: 28,
-      fontWeight: '800',
-      color: Colors.emerald,
-    },
-    modalDetailsBox: {
-      backgroundColor: Colors.surface,
-      borderWidth: 1,
-      borderColor: Colors.borderLight,
-      borderRadius: 16,
-      padding: 16,
-      marginBottom: 16,
-    },
-    modalDetailRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingVertical: 8,
-      borderBottomWidth: 1,
-      borderBottomColor: Colors.borderLight,
-    },
-    modalDetailLabel: {
-      fontSize: 13,
-      color: Colors.textMuted,
-    },
-    modalDetailValue: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: Colors.text,
-    },
-    modalReferenceBox: {
-      backgroundColor: Colors.surface,
-      borderWidth: 1,
-      borderColor: Colors.borderLight,
-      borderRadius: 16,
-      padding: 16,
-      marginBottom: 16,
-    },
-    modalInstructions: {
-      fontSize: 11,
-      color: Colors.textMuted,
-      textAlign: 'center',
-      marginBottom: 16,
-      lineHeight: 16,
-    },
-    modalConfirmBtn: {
-      backgroundColor: Colors.primary,
-      borderRadius: 14,
-      paddingVertical: 14,
-      alignItems: 'center',
-      marginBottom: 12,
-    },
-    modalConfirmBtnDisabled: {
-      opacity: 0.6,
-    },
-    modalConfirmBtnText: {
-      color: '#ffffff',
-      fontSize: 14,
-      fontWeight: '700',
-    },
-    modalCancelBtn: {
-      alignItems: 'center',
-    },
-    modalCancelBtnText: {
-      color: Colors.textMuted,
-      fontSize: 14,
-      fontWeight: '600',
-    },
-  });
-
-
-// --- Payment Success View ---
-function PaymentSuccessView({
-  bookingId,
-  setPaymentModal,
-  onClose,
-}: {
-  bookingId: number;
-  setPaymentModal: React.Dispatch<React.SetStateAction<any>>;
-  onClose: () => void;
-}) {
-  const [loading, setLoading] = useState(false);
-
-  const handleOpenPayment = async () => {
-    setLoading(true);
-    try {
-      const payRes = await API.post(`payments/initialize/${bookingId}/`);
-      if (payRes.data?.platform_account) {
-        setPaymentModal({
-          open: true,
-          bookingId,
-          amount: payRes.data.amount,
-          platformAccount: payRes.data.platform_account,
-          reference: payRes.data.payment_reference,
-          instructions: payRes.data.instructions,
-        });
-      }
-    } catch (error: any) {
-      Alert.alert('Error', getApiErrorMessage(error, 'Could not load payment details.'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <View style={styles.paymentSuccessBox}>
-      <View style={styles.paymentInfoBox}>
-        <Text style={styles.paymentInfoTitle}>Payment Details</Text>
-        <Text style={styles.paymentInfoText}>
-          Transfer the amount below to the platform account, then tap "I've Paid"
-        </Text>
-      </View>
-      <TouchableOpacity
-        style={[styles.paymentBtn, loading && styles.paymentBtnDisabled]}
-        onPress={handleOpenPayment}
-        disabled={loading}
-        activeOpacity={0.85}
-      >
-        {loading ? (
-          <ActivityIndicator color="#ffffff" />
-        ) : (
-          <Text style={styles.paymentBtnText}>View Payment Details</Text>
-        )}
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.paymentLink} onPress={onClose}>
-        <Text style={styles.paymentLinkText}>View My Bookings</Text>
-      </TouchableOpacity>
-    </View>
-  );
-}
-
-// --- Manual Payment Modal ---
-function PaymentModal({
-  open,
-  onClose,
-  onConfirm,
-  amount,
-  loading = false,
-  platformAccount = null,
-  reference = null,
-  instructions = null,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onConfirm: () => void;
-  amount: number | string;
-  loading?: boolean;
-  platformAccount?: any;
-  reference?: string | null;
-  instructions?: string | null;
-}) {
-  const [bankName, setBankName] = useState('Guaranty Trust Bank');
-  const [accountNumber, setAccountNumber] = useState('0123456789');
-  const [accountName, setAccountName] = useState('Taskify Platform');
-
-  useEffect(() => {
-    if (!open) return;
-    if (platformAccount) {
-      setBankName(platformAccount.bank_name || 'Guaranty Trust Bank');
-      setAccountNumber(platformAccount.account_number || '0123456789');
-      setAccountName(platformAccount.account_name || 'Taskify Platform');
-    }
-  }, [open, platformAccount]);
-
-  if (!open) return null;
-
-  const formatPrice = (n: number | string) => {
-    const num = Number(n) || 0;
-    return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(num);
-  };
-
-  return (
-    <View style={styles.modalOverlay} onStartShouldSetResponder={() => true}>
-      <View style={styles.modalContent} onStartShouldSetResponder={() => true}>
-        <View style={styles.modalHandle} />
-        <Text style={styles.modalTitle}>Make Payment</Text>
-        <Text style={styles.modalSubtitle}>Transfer the exact amount to the account below, then confirm.</Text>
-        <View style={styles.modalAmountBox}>
-          <Text style={styles.modalAmountLabel}>AMOUNT TO PAY</Text>
-          <Text style={styles.modalAmountValue}>{formatPrice(amount)}</Text>
-        </View>
-        <View style={styles.modalDetailsBox}>
-          <View style={styles.modalDetailRow}>
-            <Text style={styles.modalDetailLabel}>Bank</Text>
-            <Text style={styles.modalDetailValue}>{bankName}</Text>
-          </View>
-          <View style={styles.modalDetailRow}>
-            <Text style={styles.modalDetailLabel}>Account Number</Text>
-            <Text style={styles.modalDetailValue}>{accountNumber}</Text>
-          </View>
-          <View style={styles.modalDetailRow}>
-            <Text style={styles.modalDetailLabel}>Account Name</Text>
-            <Text style={styles.modalDetailValue}>{accountName}</Text>
-          </View>
-        </View>
-        {reference && (
-          <View style={styles.modalReferenceBox}>
-            <Text style={styles.modalDetailLabel}>Reference</Text>
-            <Text style={styles.modalDetailValue}>{reference}</Text>
-          </View>
-        )}
-        {instructions && (
-          <Text style={styles.modalInstructions}>{instructions}</Text>
-        )}
-        <TouchableOpacity
-          style={[styles.modalConfirmBtn, loading && styles.modalConfirmBtnDisabled]}
-          onPress={onConfirm}
-          disabled={loading}
-          activeOpacity={0.85}
-        >
-          <Text style={styles.modalConfirmBtnText}>
-            {loading ? 'Submitting...' : 'I Have Sent the Money'}
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.modalCancelBtn} onPress={onClose} activeOpacity={0.85}>
-          <Text style={styles.modalCancelBtnText}>Cancel</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-}
+const getStyles = () => StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  scrollContent: {
+    padding: 20,
+  },
+  providerHeader: {
+    padding: 20,
+    borderRadius: Radius.lg,
+    marginBottom: 20,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  providerAvatarLarge: {
+    width: 80,
+    height: 80,
+    borderRadius: Radius.lg,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  providerInfoLarge: {
+    marginLeft: 16,
+    flex: 1,
+  },
+  providerNameLarge: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: Colors.text,
+  },
+  providerCityLarge: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  ratingBoxLarge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 6,
+  },
+  ratingTextLarge: {
+    fontSize: 12,
+    color: Colors.accent,
+    fontWeight: '600',
+  },
+  gallery: {
+    marginBottom: 20,
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+  },
+  galleryImage: {
+    width: '100%',
+    height: 200,
+    borderRadius: Radius.lg,
+  },
+  detailsSection: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    padding: 20,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  detailTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.text,
+    marginBottom: 16,
+  },
+  specGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    marginBottom: 20,
+  },
+  specItem: {
+    flex: 1,
+    minWidth: 120,
+  },
+  specKey: {
+    fontSize: 10,
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+    marginBottom: 4,
+  },
+  specValue: {
+    fontSize: 14,
+    color: Colors.text,
+    fontWeight: '600',
+  },
+  priceSection: {
+    marginTop: 8,
+  },
+  bookNowBtn: {
+    backgroundColor: actionButtonStyles.accept.background,
+    borderColor: actionButtonStyles.accept.borderColor,
+    borderWidth: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    marginBottom: 20,
+    elevation: 2,
+  },
+  bookNowText: {
+    color: actionButtonStyles.accept.color,
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  sectionDivider: {
+    height: 1,
+    width: '100%',
+    backgroundColor: Colors.borderLight,
+    marginVertical: 12,
+  },
+  sectionTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.text,
+    marginBottom: 8,
+  },
+  descriptionText: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  bookingModal: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+    marginHorizontal: 20,
+  },
+  modalContainer: {
+    padding: 24,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: Colors.text,
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  modalClose: {
+    position: 'absolute',
+    top: 16,
+    right: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  input: {
+    height: 50,
+    borderColor: Colors.border,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingHorizontal: 16,
+    color: Colors.text,
+    marginBottom: 12,
+    fontSize: 14,
+    backgroundColor: Colors.background,
+  },
+  textarea: {
+    height: 80,
+    minHeight: 80,
+    borderColor: Colors.border,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    padding: 12,
+    color: Colors.text,
+    marginBottom: 12,
+    fontSize: 14,
+    backgroundColor: Colors.background,
+  },
+  dateTimeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  labelText: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+    marginBottom: 4,
+  },
+  valueText: {
+    fontSize: 14,
+    color: Colors.text,
+    fontWeight: '500',
+  },
+  modalFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderLight,
+  },
+  submitBtn: {
+    flex: 1,
+    backgroundColor: actionButtonStyles.accept.background,
+    borderColor: actionButtonStyles.accept.borderColor,
+    borderWidth: 1,
+    paddingVertical: 12,
+    borderRadius: Radius.md,
+    marginRight: 8,
+    alignItems: 'center',
+  },
+  submitBtnText: {
+    color: actionButtonStyles.accept.color,
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
+  cancelBtn: {
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: 'center',
+  },
+  cancelBtnText: {
+    color: Colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  bottomActions: {
+    padding: 20,
+    backgroundColor: Colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderLight,
+  },
+  actionBtn: {
+    backgroundColor: Colors.primary,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  actionBtn2: {
+    flex: 1,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    borderRadius: Radius.md,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  actionBtn2Text: {
+    color: Colors.primary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  loadingText: {
+    color: Colors.textSecondary,
+    marginTop: 10,
+  },
+  centerLoading: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 40,
+  },
+  modal: {
+    margin: 0,
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+  },
+  reviewItem: {
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+  },
+  reviewerInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 6,
+  },
+  reviewerAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+  },
+  reviewerName: {
+    fontSize: 12,
+    color: Colors.text,
+    fontWeight: '600',
+  },
+  reviewStars: {
+    flexDirection: 'row',
+    gap: 2,
+    marginTop: 2,
+  },
+  noReviews: {
+    fontSize: 13,
+    color: Colors.textMuted,
+    textAlign: 'center',
+    marginTop: 20,
+  },
+});")

@@ -93,7 +93,6 @@ export default function HomeScreen() {
 
   const handleSearch = (text: string) => {
     setSearch(text);
-    // Debounce search
     if (searchTimer) clearTimeout(searchTimer);
     const timer = setTimeout(() => {
       fetchData();
@@ -130,8 +129,8 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.greeting}>BookNfix</Text>
+        <View style={styles.headerLeft}>
+          <Text style={styles.headerTitle}>BookNfix</Text>
           <Text style={styles.headerSubtitle}>Find expert pros near you</Text>
         </View>
         <TouchableOpacity
@@ -148,7 +147,11 @@ export default function HomeScreen() {
         keyExtractor={(item: any) => item.id?.toString() || Math.random().toString()}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Colors.primary}
+          />
         }
         ListHeaderComponent={
           <>
@@ -203,21 +206,19 @@ export default function HomeScreen() {
                   style={{ flexGrow: 0 }}
                   contentContainerStyle={styles.sortChips}
                 >
-                  {[
-                    ['rating', 'Top Rated'],
-                    ['price', '₦ Low'],
-                    ['-price', '₦ High'],
-                  ].map(([value, label]) => (
-                    <TouchableOpacity
-                      key={value}
-                      style={[styles.sortChip, ordering === value && styles.sortChipActive]}
-                      onPress={() => setOrdering(ordering === value ? 'newest' : value)}
-                    >
-                      <Text style={[styles.sortChipText, ordering === value && styles.sortChipTextActive]}>
-                        {label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                  {[['rating', 'Top Rated'], ['price', '₦ Low'], ['-price', '₦ High']].map(
+                    ([value, label]) => (
+                      <TouchableOpacity
+                        key={value}
+                        style={[styles.sortChip, ordering === value && styles.sortChipActive]}
+                        onPress={() => setOrdering(ordering === value ? 'newest' : value)}
+                      >
+                        <Text style={[styles.sortChipText, ordering === value && styles.sortChipTextActive]}>
+                          {label}
+                        </Text>
+                      </TouchableOpacity>
+                    )
+                  )}
                 </ScrollView>
               </View>
 
@@ -228,53 +229,133 @@ export default function HomeScreen() {
                   <Text style={styles.trustText}>Verified Pros</Text>
                 </View>
                 <View style={styles.trustItem}>
-                  <Ionicons name="shield-checkmark" size={12} color={Colors.blueLight} />
+                  <Ionicons name="shield-checkmark" size={12} color={Colors.primary} />
                   <Text style={styles.trustText}>Secure Bookings</Text>
                 </View>
                 <View style={styles.trustItem}>
-                  <Ionicons name="star" size={12} color={Colors.amber} />
+                  <Ionicons name="star" size={12} color={Colors.accent} />
                   <Text style={styles.trustText}>4.9/5 Rating</Text>
+                </View>
+              </View>
+
+              {/* CATEGORY FILTER */}
+              <View style={styles.filterSection}>
+                <TouchableOpacity
+                  style={styles.catFilterButton}
+                  activeOpacity={0.7}
+                  onPress={() => setCatPickerOpen(true)}
+                >
+                  <Ionicons name="grid-outline" size={16} color={Colors.textSecondary} />
+                  <Text style={styles.catFilterButtonText}>
+                    Category: {selectedCategory}
+                  </Text>
+                  <Ionicons name="chevron-down" size={16} color={Colors.textMuted} />
+                </TouchableOpacity>
+
+                <CategoryPicker
+                  visible={catPickerOpen}
+                  onClose={() => setCatPickerOpen(false)}
+                  title="Filter by category"
+                  options={[
+                    { id: 'All', name: 'All' },
+                    ...categories.map((c) => ({ id: c.id, name: c.name })),
+                  ]}
+                  selectedName={selectedCategory}
+                  onSelect={(opt) => setSelectedCategory(opt.name)}
+                />
+              </View>
+
+              {/* SERVICES HEADER */}
+              <View style={styles.sectionHeader}>
+                <View>
+                  <Text style={styles.sectionTitle}>
+                    {selectedCategory === 'All' ? 'Featured Services' : `${selectedCategory} Services`}
+                  </Text>
+                  <Text style={styles.sectionSubtitle}>Book top-rated professionals instantly</Text>
+                </View>
+                <View style={styles.badgeCount}>
+                  <Text style={styles.badgeCountText}>{filteredServices.length} available</Text>
                 </View>
               </View>
             </View>
 
-            {/* CATEGORY FILTER */}
-            <View style={styles.filterSection}>
-              <TouchableOpacity
-                style={styles.catFilterButton}
-                activeOpacity={0.7}
-                onPress={() => setCatPickerOpen(true)}
-              >
-                <Ionicons name="grid-outline" size={16} color={Colors.textSecondary} />
-                <Text style={styles.catFilterButtonText}>
-                  Category: {selectedCategory}
-                </Text>
-                <Ionicons name="chevron-down" size={16} color={Colors.textMuted} />
-              </TouchableOpacity>
-
-              <CategoryPicker
-                visible={catPickerOpen}
-                onClose={() => setCatPickerOpen(false)}
-                title="Filter by category"
-                options={[
-                  { id: 'All', name: 'All' },
-                  ...categories.map((c) => ({ id: c.id, name: c.name })),
-                ]}
-                selectedName={selectedCategory}
-                onSelect={(opt) => setSelectedCategory(opt.name)}
-              />
+            {/* CATEGORY GRID */}
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Explore Categories</Text>
+              </View>
+              <View style={styles.catGrid}>
+                {popularCategories.map((cat: any) => (
+                  <TouchableOpacity
+                    key={cat.id}
+                    onPress={() => setSelectedCategory(cat.name)}
+                    style={styles.catTile}
+                  >
+                    <View style={styles.catTileIcon}>
+                      <Text style={{ fontSize: 22 }}>{getCategoryIcon(cat.name)}</Text>
+                    </View>
+                    <Text style={styles.catTileText} numberOfLines={1}>
+                      {cat.name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
             </View>
 
-            {/* SERVICES HEADER */}
-            <View style={styles.sectionHeader}>
-              <View>
-                <Text style={styles.sectionTitle}>
-                  {selectedCategory === 'All' ? 'Featured Services' : `${selectedCategory} Services`}
-                </Text>
-                <Text style={styles.sectionSubtitle}>Book top-rated professionals instantly</Text>
+            {/* TOP RATED PROS */}
+            <View style={[styles.section, { marginBottom: 20 }]}>
+              <View style={styles.sectionHeader}>
+                <View>
+                  <Text style={styles.sectionTitle}>Top Rated Artisans</Text>
+                  <Text style={styles.sectionSubtitle}>Hire the highest-rated experts</Text>
+                </View>
               </View>
-              <View style={styles.badgeCount}>
-                <Text style={styles.badgeCountText}>{filteredServices.length} available</Text>
+
+              <View style={styles.providerList}>
+                {topProviders.map((provider: any) => (
+                  <TouchableOpacity
+                    key={provider.id}
+                    style={styles.providerCard}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/provider-profile' as any,
+                        params: { id: provider.id.toString() },
+                      })
+                    }
+                  >
+                    <RemoteImage
+                      uri={provider.user?.profile_picture}
+                      style={styles.providerAvatar}
+                      fallback={
+                        <Text style={styles.avatarText}>
+                          {getInitials(provider.user?.username || 'P')}
+                        </Text>
+                      }
+                    />
+                    <View style={styles.providerInfo}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                        <Text style={styles.providerName} numberOfLines={1}>
+                          {provider.user?.username || 'Provider'}
+                        </Text>
+                        {provider.is_verified && <VerifiedBadge />}
+                        {!provider.is_verified && (
+                          <Text style={styles.providerNotVerified} numberOfLines={1}>
+                            (Not Verified)
+                          </Text>
+                        )}
+                      </View>
+                      <Text style={styles.providerCity}>📍 {provider.city || 'Lagos'}</Text>
+                    </View>
+                    <View style={styles.ratingBox}>
+                      <Ionicons name="star" size={14} color={Colors.accent} />
+                      <Text style={styles.ratingText}>
+                        {provider.average_rating > 0
+                          ? Number(provider.average_rating).toFixed(1)
+                          : 'New'}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                ))}
               </View>
             </View>
           </>
@@ -331,7 +412,7 @@ export default function HomeScreen() {
                 </View>
                 <View style={styles.bookButton}>
                   <Text style={styles.bookButtonText}>Book</Text>
-                  <Ionicons name="arrow-forward" size={12} color={Colors.blueLight} />
+                  <Ionicons name="arrow-forward" size={12} color={Colors.primary} />
                 </View>
               </View>
             </View>
@@ -407,7 +488,7 @@ export default function HomeScreen() {
                       <Text style={styles.providerCity}>📍 {provider.city || 'Lagos'}</Text>
                     </View>
                     <View style={styles.ratingBox}>
-                      <Ionicons name="star" size={14} color={Colors.amber} />
+                      <Ionicons name="star" size={14} color={Colors.accent} />
                       <Text style={styles.ratingText}>
                         {provider.average_rating > 0
                           ? Number(provider.average_rating).toFixed(1)
@@ -417,13 +498,6 @@ export default function HomeScreen() {
                   </TouchableOpacity>
                 ))}
               </View>
-            </View>
-
-            {/* FOOTER */}
-            <View style={styles.footer}>
-              <Text style={styles.footerText}>
-                © {new Date().getFullYear()} BookNfix Marketplace. All rights reserved.
-              </Text>
             </View>
           </>
         }
@@ -435,428 +509,433 @@ export default function HomeScreen() {
 
 const getStyles = () =>
   StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    paddingTop: 12,
-    paddingBottom: 8,
-  },
-  greeting: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: Colors.text,
-    letterSpacing: -0.5,
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    marginTop: 2,
-  },
-  notifButton: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  notifDot: {
-    position: 'absolute',
-    top: 9,
-    right: 9,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: Colors.primary,
-  },
-  listContent: {
-    paddingBottom: 30,
-  },
-  heroSection: {
-    padding: Spacing.lg,
-    alignItems: 'center',
-  },
-  badge: {
-    backgroundColor: 'rgba(37, 99, 235, 0.1)',
-    borderColor: 'rgba(37, 99, 235, 0.25)',
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: Radius.xl,
-    marginBottom: 14,
-  },
-  badgeText: {
-    color: Colors.blueLight,
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  heroTitle: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: Colors.text,
-    textAlign: 'center',
-    lineHeight: 34,
-    marginBottom: 10,
-  },
-  gradientText: {
-    color: Colors.cyan,
-  },
-  heroSubtitle: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 17,
-    marginBottom: 18,
-  },
-  searchBarContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.surface,
-    borderColor: Colors.border,
-    borderWidth: 1,
-    borderRadius: Radius.lg,
-    width: '100%',
-    height: 48,
-    paddingHorizontal: 14,
-    gap: 8,
-    marginBottom: 16,
-  },
-  searchInput: {
-    flex: 1,
-    color: Colors.text,
-    fontSize: 14,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 10,
-  },
-  sortChips: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  sortChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  sortChipActive: {
-    backgroundColor: Colors.blue,
-    borderColor: Colors.blue,
-  },
-  sortChipText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  sortChipTextActive: {
-    color: '#ffffff',
-  },
-  trustRow: {
-    flexDirection: 'row',
-    gap: 14,
-    marginTop: 2,
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-  },
-  trustItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  trustText: {
-    fontSize: 10,
-    color: Colors.textSecondary,
-    fontWeight: '500',
-  },
-  filterSection: {
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: Colors.borderLight,
-    backgroundColor: Colors.surfaceDark,
-    paddingVertical: 10,
-  },
-  catFilterButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.surface,
-    borderColor: Colors.border,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: Radius.md,
-    gap: 8,
-  },
-  catFilterButtonText: {
-    flex: 1,
-    color: Colors.text,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  section: {
-    padding: Spacing.lg,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    marginBottom: 14,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: Colors.text,
-  },
-  sectionSubtitle: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-    marginTop: 2,
-  },
-  badgeCount: {
-    backgroundColor: Colors.surface,
-    borderColor: Colors.border,
-    borderWidth: 1,
-    borderRadius: Radius.md,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  badgeCountText: {
-    color: Colors.textLight,
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  centerLoading: {
-    paddingVertical: 50,
-    alignItems: 'center',
-  },
-  emptyBox: {
-    backgroundColor: Colors.surface,
-    borderColor: Colors.border,
-    borderWidth: 1,
-    borderRadius: Radius.lg,
-    padding: 30,
-    alignItems: 'center',
-    marginHorizontal: 20,
-  },
-  emptyTitle: {
-    color: Colors.text,
-    fontSize: 15,
-    fontWeight: 'bold',
-    marginTop: 8,
-  },
-  emptySubtitle: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 4,
-  },
-  serviceCard: {
-    backgroundColor: Colors.surface,
-    borderColor: Colors.border,
-    borderWidth: 1,
-    borderRadius: Radius.lg,
-    overflow: 'hidden',
-    marginHorizontal: 20,
-    marginBottom: 16,
-  },
-  serviceCardTop: {
-    height: 90,
-    backgroundColor: 'rgba(30, 41, 59, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
-  },
-  catBadge: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    borderColor: 'rgba(255,255,255,0.1)',
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: Radius.sm,
-  },
-  catBadgeText: {
-    color: '#ffffff',
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  notVerifiedBadge: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    backgroundColor: 'rgba(245, 158, 11, 0.92)',
-    borderRadius: Radius.sm,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  notVerifiedBadgeText: {
-    color: '#1e1e1e',
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  serviceContent: {
-    padding: Spacing.md,
-  },
-  serviceTitle: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: Colors.text,
-    marginBottom: 4,
-  },
-  serviceDesc: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    lineHeight: 16,
-    marginBottom: 12,
-  },
-  serviceFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: Colors.borderLight,
-    paddingTop: 10,
-  },
-  priceLabel: {
-    fontSize: 9,
-    color: Colors.textMuted,
-    textTransform: 'uppercase',
-  },
-  priceValue: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.emerald,
-  },
-  bookButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: actionButtonStyles.accept.background,
-    borderColor: actionButtonStyles.accept.borderColor,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: Radius.md,
-  },
-  bookButtonText: {
-    color: actionButtonStyles.accept.color,
-    fontSize: 11,
-    fontWeight: 'bold',
-  },
-  catGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    paddingHorizontal: 20,
-  },
-  catTile: {
-    width: '22%',
-    backgroundColor: Colors.surface,
-    borderColor: Colors.border,
-    borderWidth: 1,
-    borderRadius: Radius.md,
-    padding: 10,
-    alignItems: 'center',
-  },
-  catTileIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.md,
-    backgroundColor: 'rgba(37, 99, 235, 0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
-  },
-  catTileText: {
-    color: Colors.text,
-    fontSize: 10,
-    fontWeight: 'bold',
-    textAlign: 'center',
-  },
-  providerList: {
-    paddingHorizontal: 20,
-    gap: 12,
-  },
-  providerCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.surface,
-    borderColor: Colors.border,
-    borderWidth: 1,
-    borderRadius: Radius.lg,
-    padding: 14,
-  },
-  providerAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.blue,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    color: '#ffffff',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  providerInfo: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  providerName: {
-    color: Colors.text,
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  providerNotVerified: {
-    color: Colors.amber,
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  providerCity: {
-    color: Colors.textSecondary,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  ratingBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(251, 191, 36, 0.1)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: Radius.md,
-  },
-  ratingText: {
-    color: Colors.amber,
-    fontWeight: 'bold',
-    fontSize: 12,
-  },
-  footer: {
-    padding: Spacing.lg,
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: Colors.borderLight,
-    marginTop: 10,
-  },
-  footerText: {
-    color: Colors.textMuted,
-    fontSize: 11,
-  },
-});
+    container: {
+      flex: 1,
+      backgroundColor: Colors.background,
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: Spacing.lg,
+      paddingTop: 12,
+      paddingBottom: 8,
+    },
+    headerTitle: {
+      fontSize: 24,
+      fontWeight: '900',
+      color: Colors.text,
+      letterSpacing: -0.5,
+    },
+    headerSubtitle: {
+      fontSize: 12,
+      color: Colors.textSecondary,
+      marginTop: 2,
+    },
+    notifButton: {
+      width: 40,
+      height: 40,
+      borderRadius: Radius.md,
+      backgroundColor: Colors.surface,
+      borderWidth: 1,
+      borderColor: Colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    notifDot: {
+      position: 'absolute',
+      top: 9,
+      right: 9,
+      width: 7,
+      height: 7,
+      borderRadius: 3.5,
+      backgroundColor: Colors.primary,
+    },
+    listContent: {
+      paddingBottom: 30,
+    },
+    heroSection: {
+      padding: Spacing.lg,
+      alignItems: 'center',
+      marginBottom: Spacing.xl,
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.lg,
+      marginHorizontal: Spacing.lg,
+    },
+    badge: {
+      backgroundColor: `rgba(${Math.floor(139)}, ${Math.floor(92)}, ${Math.floor(246)}, 0.1)`,
+      borderColor: `rgba(${Math.floor(139)}, ${Math.floor(92)}, ${Math.floor(246)}, 0.25)`,
+      borderWidth: 1,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: Radius.xl,
+      marginBottom: 14,
+    },
+    badgeText: {
+      color: Colors.primary,
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    heroTitle: {
+      fontSize: 26,
+      fontWeight: '900',
+      color: Colors.text,
+      textAlign: 'center',
+      lineHeight: 34,
+      marginBottom: 10,
+    },
+    gradientText: {
+      color: Colors.primary,
+    },
+    heroSubtitle: {
+      fontSize: 12,
+      color: Colors.textSecondary,
+      textAlign: 'center',
+      lineHeight: 17,
+      marginBottom: 18,
+    },
+    searchBarContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: Colors.surface,
+      borderColor: Colors.border,
+      borderWidth: 1,
+      borderRadius: Radius.lg,
+      width: '100%',
+      height: 52,
+      paddingHorizontal: 16,
+      gap: 8,
+      marginBottom: 20,
+    },
+    searchInput: {
+      flex: 1,
+      color: Colors.text,
+      fontSize: 15,
+    },
+    filterRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: 14,
+    },
+    sortChips: {
+      flexDirection: 'row',
+      gap: 6,
+    },
+    sortChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: Radius.md,
+      backgroundColor: Colors.surface,
+      borderWidth: 1,
+      borderColor: Colors.border,
+    },
+    sortChipActive: {
+      backgroundColor: Colors.surfaceDark,
+      borderColor: Colors.primary,
+    },
+    sortChipText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: Colors.textSecondary,
+    },
+    sortChipTextActive: {
+      color: '#ffffff',
+    },
+    trustRow: {
+      flexDirection: 'row',
+      gap: 14,
+      marginTop: 2,
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+    },
+    trustItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    trustText: {
+      fontSize: 10,
+      color: Colors.textSecondary,
+      fontWeight: '500',
+    },
+    filterSection: {
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: Colors.borderLight,
+      backgroundColor: Colors.surfaceDark,
+      paddingVertical: 12,
+    },
+    catFilterButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: Colors.surface,
+      borderColor: Colors.border,
+      borderWidth: 1,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      borderRadius: Radius.md,
+      gap: 8,
+    },
+    catFilterButtonText: {
+      flex: 1,
+      color: Colors.text,
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    section: {
+      padding: Spacing.lg,
+      paddingHorizontal: Spacing.lg,
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: Spacing.md,
+      paddingTop: Spacing.md,
+      marginBottom: Spacing.md,
+    },
+    sectionTitle: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: Colors.text,
+    },
+    sectionSubtitle: {
+      fontSize: 11,
+      color: Colors.textSecondary,
+      marginTop: 2,
+    },
+    badgeCount: {
+      backgroundColor: Colors.surface,
+      borderColor: Colors.border,
+      borderWidth: 1,
+      borderRadius: Radius.md,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    badgeCountText: {
+      color: Colors.textLight,
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    centerLoading: {
+      paddingVertical: 50,
+      alignItems: 'center',
+    },
+    emptyBox: {
+      backgroundColor: Colors.surface,
+      borderColor: Colors.border,
+      borderWidth: 1,
+      borderRadius: Radius.lg,
+      padding: 30,
+      alignItems: 'center',
+      marginHorizontal: 20,
+    },
+    emptyTitle: {
+      color: Colors.text,
+      fontSize: 15,
+      fontWeight: 'bold',
+      marginTop: 8,
+    },
+    emptySubtitle: {
+      color: Colors.textSecondary,
+      fontSize: 12,
+      textAlign: 'center',
+      marginTop: 4,
+    },
+    serviceCard: {
+      backgroundColor: Colors.surface,
+      borderColor: Colors.border,
+      borderWidth: 1,
+      borderRadius: Radius.lg,
+      overflow: 'hidden',
+      marginHorizontal: Spacing.lg,
+      marginBottom: Spacing.md,
+    },
+    serviceCardTop: {
+      height: 90,
+      backgroundColor: Colors.surfaceDark,
+      justifyContent: 'center',
+      alignItems: 'center',
+      position: 'relative',
+    },
+    catBadge: {
+      position: 'absolute',
+      top: 10,
+      left: 10,
+      backgroundColor: `rgba(0,0,0,0.6)`,
+      borderColor: 'rgba(255,255,255,0.1)',
+      borderWidth: 1,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: Radius.sm,
+    },
+    catBadgeText: {
+      color: '#ffffff',
+      fontSize: 10,
+      fontWeight: '600',
+    },
+    notVerifiedBadge: {
+      position: 'absolute',
+      top: 10,
+      right: 10,
+      backgroundColor: `rgba(${Math.floor(245)}, ${Math.floor(158)}, ${Math.floor(11)}, 0.92)`,
+      borderRadius: Radius.sm,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+    },
+    notVerifiedBadgeText: {
+      color: '#1e1e1e',
+      fontSize: 10,
+      fontWeight: '700',
+    },
+    serviceContent: {
+      padding: Spacing.md,
+    },
+    serviceTitle: {
+      fontSize: 15,
+      fontWeight: 'bold',
+      color: Colors.text,
+      marginBottom: 4,
+    },
+    serviceDesc: {
+      fontSize: 12,
+      color: Colors.textSecondary,
+      lineHeight: 16,
+      marginBottom: 12,
+    },
+    serviceFooter: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      borderTopWidth: 1,
+      borderTopColor: Colors.borderLight,
+      paddingTop: 10,
+    },
+    priceLabel: {
+      fontSize: 9,
+      color: Colors.textMuted,
+      textTransform: 'uppercase',
+    },
+    priceValue: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: Colors.emerald,
+    },
+    bookButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: actionButtonStyles.accept.background,
+      borderColor: actionButtonStyles.accept.borderColor,
+      borderWidth: 1,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: Radius.md,
+    },
+    bookButtonText: {
+      color: actionButtonStyles.accept.color,
+      fontSize: 11,
+      fontWeight: 'bold',
+    },
+    catGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 10,
+      paddingHorizontal: Spacing.lg,
+    },
+    catTile: {
+      width: '22%',
+      backgroundColor: Colors.surface,
+      borderColor: Colors.border,
+      borderWidth: 1,
+      borderRadius: Radius.md,
+      padding: 10,
+      alignItems: 'center',
+    },
+    catTileIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: Radius.md,
+      backgroundColor: `rgba(${Math.floor(37)}, ${Math.floor(99)}, ${Math.floor(235)}, 0.1)`,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 6,
+    },
+    catTileText: {
+      color: Colors.text,
+      fontSize: 10,
+      fontWeight: 'bold',
+      textAlign: 'center',
+    },
+    providerList: {
+      paddingHorizontal: Spacing.lg,
+      gap: 12,
+    },
+    providerCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: Colors.surface,
+      borderColor: Colors.border,
+      borderWidth: 1,
+      borderRadius: Radius.lg,
+      padding: 14,
+    },
+    providerAvatar: {
+      width: 44,
+      height: 44,
+      borderRadius: Radius.md,
+      backgroundColor: Colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    avatarText: {
+      color: '#ffffff',
+      fontWeight: 'bold',
+      fontSize: 14,
+    },
+    providerInfo: {
+      flex: 1,
+      marginLeft: 12,
+    },
+    providerName: {
+      color: Colors.text,
+      fontWeight: 'bold',
+      fontSize: 14,
+    },
+    providerNotVerified: {
+      color: Colors.accent,
+      fontSize: 10,
+      fontWeight: '600',
+    },
+    providerCity: {
+      color: Colors.textSecondary,
+      fontSize: 11,
+      marginTop: 2,
+    },
+    ratingBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: `rgba(${Math.floor(251)}, ${Math.floor(191)}, ${Math.floor(36)}, 0.1)`,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: Radius.md,
+    },
+    ratingText: {
+      color: Colors.accent,
+      fontWeight: 'bold',
+      fontSize: 12,
+    },
+    footer: {
+      padding: Spacing.lg,
+      alignItems: 'center',
+      borderTopWidth: 1,
+      borderTopColor: Colors.borderLight,
+      marginTop: 10,
+    },
+    footerText: {
+      color: Colors.textMuted,
+      fontSize: 11,
+    },
+  });
