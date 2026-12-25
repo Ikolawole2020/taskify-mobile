@@ -244,7 +244,7 @@ export default function ProviderLocationScreen() {
         {isProvider && (
           <TouchableOpacity style={styles.shareButton} onPress={startSharingLocation}>
             <Ionicons
-              name=isSharing ? 'location-off-outline' : 'location-outline'
+              name={isSharing ? 'location-off-outline' : 'location-outline'}
               size={20}
               color={isSharing ? Colors.rose : Colors.primary}
             />
