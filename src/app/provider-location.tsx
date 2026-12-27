@@ -12,6 +12,7 @@ import {
   TextInput,
 } from 'react-native';
 import * as Location from 'expo-location';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import API from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -20,7 +21,7 @@ import {
   Spacing,
   Radius,
   Shadow,
-  FormatPrice,
+  formatPrice,
   getDistanceKm,
   chatStatus,
   paymentStatusLabels,
@@ -33,7 +34,7 @@ export default function ProviderLocationScreen() {
   const styles = getStyles();
   const router = useRouter();
   const { user } = useAuth();
-  const [bookingId] = useRouter().getParam('id') ? useRouter().getParam('id') : {};
+  const { id: bookingId } = useLocalSearchParams();
   const [location, setLocation] = useState({ latitude: 0, longitude: 0, accuracy: 0 });
   const [isSharing, setIsSharing] = useState(false);
   const [provider, setProvider] = useState({ name: '—', username: '—', avatar: null });
@@ -94,8 +95,8 @@ export default function ProviderLocationScreen() {
       });
 
       setLocation({
-        latitude: currentLocation.coordinate.latitude,
-        longitude: currentLocation.coordinate.longitude,
+        latitude: currentLocation.coords.latitude,
+        longitude: currentLocation.coords.longitude,
         accuracy: currentLocation.coords.accuracy,
       });
       setIsSharing(true);

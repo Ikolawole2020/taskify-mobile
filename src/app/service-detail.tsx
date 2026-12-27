@@ -50,13 +50,10 @@ export default function ServiceDetailScreen() {
   const [rating, setRating] = useState(0);
   const [reviews, setReviews] = useState<any[]>([]);
 
-  const router = useRouter();
-  const { id: serviceId } = useLocalSearchParams();
-
-  const loadService = useEffect(() => {
+  const loadService = () => {
     // Simulated service data loading - in production this would be API call
     const mockService = {
-      id: serviceId || '1',
+      id: id || '1',
       title: 'Plumbing Repair',
       description: 'Professional plumbing repair services for homes and businesses. We handle leaks, clogs, and installations with guaranteed quality.',
       price: 3500,
@@ -93,8 +90,8 @@ export default function ServiceDetailScreen() {
   useEffect(() => {
     loadService();
     // Fetch reviews in production
-    // API.get(`/services/${serviceId}/reviews/`).then(r => setReviews(r.data || []);
-  }, [loadService]);
+    // API.get(`/services/${id}/reviews/`).then(r => setReviews(r.data || []));
+  }, [id]);
 
   const handleBook = () => {
     setShowBooking(true);

@@ -12,8 +12,9 @@ import {
   RefreshControl,
 } from 'react-native';
 import * as Location from 'expo-location';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import API from '../lib/api';
+import API, { getApiErrorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import {
   Colors,
@@ -28,9 +29,7 @@ export default function CustomerLocationScreen() {
   const styles = getStyles();
   const router = useRouter();
   const { user } = useAuth();
-  const [bookingId] = useRouter().getParam('id')
-    ? { id: useRouter().getParam('id').toString() }
-    : { id: '' };
+  const { id: bookingId } = useLocalSearchParams();
   const [providerLocation, setProviderLocation] = useState({
     latitude: 0,
     longitude: 0,
@@ -48,7 +47,7 @@ export default function CustomerLocationScreen() {
   useEffect(() => {
     const loadBooking = async () => {
       try {
-        const res = await API.get(`bookings/${bookingId.id}/`);
+        const res = await API.get(`bookings/${bookingId}/`);
         setBooking(res.data || {});
       } catch (error) {
         console.warn('Error loading booking:', error);
@@ -68,7 +67,7 @@ export default function CustomerLocationScreen() {
     })();
   }, []);
 
-  const startTracking = useEffect(() => {
+  useEffect(() => {
     if (!isTracking) {
       const locationSubscription = Location.watchPositionAsync(
         {
@@ -121,7 +120,7 @@ export default function CustomerLocationScreen() {
   const handlePay = async () => {
     try {
       await API.post('payments/', {
-        booking: bookingId.id,
+        booking: bookingId,
         amount: booking?.price || 0,
         type: 'customer',
       });
