@@ -174,7 +174,7 @@ export default function BookingDetailScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Booking Header */ 
+        {/* Booking Header */}
         <View style={styles.header}>
           <View style={styles.statusBadge} color={statusColors[booking.status] || Colors.textMuted}>
             {booking.status}
@@ -182,7 +182,7 @@ export default function BookingDetailScreen() {
           <Text style={styles.headerTitle}>{booking.service_title || 'Service Booking'}</Text>
         </View>
 
-        {/* Booking Info */ 
+        {/* Booking Info */}
         <View style={styles.infoCard}>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Customer</Text>
@@ -212,7 +212,7 @@ export default function BookingDetailScreen() {
           </View>
         </View>
 
-        {/* Payment Section */ 
+        {/* Payment Section */}
         {isCustomer && (
           <View style={styles.paymentSection}>
             <Text style={styles.paymentLabel}>Payment Status</Text>
@@ -247,7 +247,7 @@ export default function BookingDetailScreen() {
           </View>
         )}}
 
-        {/* Chat Section */ 
+        {/* Chat Section */}
         <View style={styles.chatSection}>
           <Text style={styles.chatTitle}>Chat</Text>
           <View style={styles.chatSubTitle}>
@@ -295,7 +295,7 @@ export default function BookingDetailScreen() {
             </View>
           )}</View>
 
-        {/* Actions */ 
+        {/* Actions */}
         <View style={styles.actionBar}>
           {isCustomer && !booking.customer_is_paid && (
             <TouchableOpacity onPress={handlePayCustomer} style={styles.actionBtn}>
