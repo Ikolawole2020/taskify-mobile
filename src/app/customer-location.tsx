@@ -153,7 +153,7 @@ export default function CustomerLocationScreen() {
         </View>
       ) : (
         <View style={styles.mapArea}>
-          {/* Location Display */ 
+          {/* Location Display */}
           <View style={styles.locationCard}>
             <View style={styles.locationHeader}>
               <Text style={styles.locationProvider}>
@@ -189,7 +189,7 @@ export default function CustomerLocationScreen() {
             </View>
           </View>
 
-          {/* Provider Info Card */ 
+          {/* Provider Info Card */}
           <View style={styles.infoCard}>
             <Text style={styles.infoTitle}>Provider Details</Text>
             <View style={styles.infoItems}>
@@ -216,7 +216,7 @@ export default function CustomerLocationScreen() {
             </View>
           </View>
 
-          {/* Action Buttons */ 
+          {/* Action Buttons */}
           <View style={styles.actionButtons}>
             <TouchableOpacity
               style={[styles.actionBtn, checkChatLock() && styles.actionBtnAvailable]}

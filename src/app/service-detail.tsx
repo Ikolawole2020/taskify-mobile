@@ -176,7 +176,7 @@ export default function ServiceDetailScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Provider Header */ {service?.provider && (
+        {/* Provider Header */}{service?.provider && (
           <View style={styles.providerHeader}>
             <RemoteImage
               uri={service.provider.user?.profile_picture}
@@ -195,7 +195,7 @@ export default function ServiceDetailScreen() {
           </View>
         )]}
 
-        {/* Service Gallery */ {service?.images && service.images.length > 0 && (
+        {/* Service Gallery */}{service?.images && service.images.length > 0 && (
           <View style={styles.gallery}>
             {service.images.map((img: string, i: number) => (
               <Image key={i} source={{ uri: img }} style={styles.galleryImage} resizeMode="cover" />
@@ -203,7 +203,7 @@ export default function ServiceDetailScreen() {
           </View>
         )]}
 
-        {/* Service Details */ {service && (
+        {/* Service Details */}{service && (
           <View style={styles.detailsSection}>
             <Text style={styles.detailTitle}>Service Information</Text>
 
@@ -215,7 +215,7 @@ export default function ServiceDetailScreen() {
                 </View>
               ))}
 
-              {/* Price and Booking */ 
+              {/* Price and Booking */}
               <View style={styles.specItem} style={styles.priceSection}>
                 <Text style={styles.specKey}>Starting Price</Text>
                 <Text style={styles.specValue} color={Colors.primary}>{formatPrice(service.price)}</Text>
@@ -227,12 +227,12 @@ export default function ServiceDetailScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Description */ 
+            {/* Description */}
             <View style={styles.sectionDivider} />
             <Text style={styles.sectionTitle}>Description</Text>
             <Text style={styles.descriptionText}>{service.description || 'No description available.'}</Text>
 
-            {/* Booking Form */ 
+            {/* Booking Form */}
             {showBooking && (
               <View style={styles.bookingModal}>
                 <View style={styles.modalContainer}>
@@ -282,7 +282,7 @@ export default function ServiceDetailScreen() {
               </View>
             )}}
 
-            {/* Reviews */ 
+            {/* Reviews */}
             {showReviews && (
               <View style={styles.reviewsSection}>
                 <Text style={styles.reviewsTitle}>Reviews & Ratings</Text>
@@ -312,7 +312,7 @@ export default function ServiceDetailScreen() {
           </View>
         )}}
 
-        {/* Action Buttons at bottom */ 
+        {/* Action Buttons at bottom */}
         <View style={styles.bottomActions}>
           {service?.provider?.is_verified && (
             <TouchableOpacity style={styles.actionBtn} onPress={() => router.push('/(tabs)/booking-detail', { from: 'service-detail', serviceId: service.id })}>
