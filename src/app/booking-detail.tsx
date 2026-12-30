@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -9,6 +9,7 @@ import {
   Alert,
   SafeAreaView,
   RefreshControl,
+  Linking,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo/router';
 import { Ionicons } from '@expo/vector-icons';
@@ -32,17 +33,31 @@ export default function BookingDetailScreen() {
   const [booking, setBooking] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(false);
+  const [newMessage, setNewMessage] = useState('');
   const { user } = useAuth();
   const isCustomer = !!(
     booking &&
     user &&
-    String(booking.customer) === String(user.id)
+    String(booking.customer?.id || booking.customer) === String(user.id)
   );
   const isProvider = !!(
     booking &&
     user &&
-    String(booking.provider) === String(user.id)
+    String(booking.provider?.user?.id || booking.provider) === String(user.id)
   );
+
+  const handleProviderAction = async (action: string) => {
+    setActing(true);
+    try {
+      await API.post(`bookings/${id}/${action}/`);
+      Alert.alert('Success', `Booking ${action}ed successfully!`);
+      fetchBooking();
+    } catch (error: any) {
+      Alert.alert('Error', getApiErrorMessage(error, `Failed to ${action} booking`));
+    } finally {
+      setActing(false);
+    }
+  };
 
   const fetchBooking = useEffect(() => {
     // In production: API.get(`/bookings/${id}/`)
@@ -318,6 +333,228 @@ export default function BookingDetailScreen() {
   );
 }
 
+const ProviderLocationSharing = ({ bookingId }: { bookingId: string }) => {
+  const [sharing, setSharing] = useState(false);
+  const [location, setLocation] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const watchIdRef = useRef<any>(null);
+
+  const startSharing = async () => {
+    if (!navigator.geolocation) {
+      setError('Geolocation is not supported');
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const pos = await new Promise<any>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0,
+        });
+      });
+
+      const coords = {
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+        accuracy: pos.coords.accuracy,
+      };
+
+      await updateLocation(coords);
+      setLocation(coords);
+      setSharing(true);
+
+      watchIdRef.current = navigator.geolocation.watchPosition(
+        (pos) => {
+          updateLocation({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+          });
+        },
+        (err) => {
+          console.error('Geolocation watch error:', err);
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 5000,
+        }
+      );
+    } catch (err) {
+      setError('Failed to get location. Please enable location access.');
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updateLocation = async (coords: any) => {
+    try {
+      await API.post('/provider-location/update/', {
+        booking_id: bookingId,
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        accuracy: coords.accuracy,
+        is_sharing: true,
+      });
+      setLocation(coords);
+    } catch (err) {
+      console.error('Failed to update location:', err);
+    }
+  };
+
+  const stopSharing = async () => {
+    if (watchIdRef.current) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+
+    try {
+      await API.post('/provider-location/stop/', {
+        booking_id: bookingId,
+      });
+    } catch (err) {
+      console.error('Failed to stop sharing:', err);
+    }
+
+    setSharing(false);
+    setLocation(null);
+  };
+
+  return (
+    <View style={styles.locationCard}>
+      <Text style={styles.locationTitle}>Live Location Sharing</Text>
+
+      {error && (
+        <View style={{ marginBottom: Spacing.md, padding: 8, backgroundColor: 'rgba(239,68,68,0.1)', borderRadius: Radius.md }}>
+          <Text style={{ color: Colors.rose, fontSize: 13 }}>{error}</Text>
+        </View>
+      )}
+
+      {sharing ? (
+        <View>
+          <View style={styles.locationRow}>
+            <Text style={styles.locationLabel}>Latitude:</Text>
+            <Text style={styles.locationValue}>{location?.latitude?.toFixed(6)}</Text>
+          </View>
+          <View style={styles.locationRow}>
+            <Text style={styles.locationLabel}>Longitude:</Text>
+            <Text style={styles.locationValue}>{location?.longitude?.toFixed(6)}</Text>
+          </View>
+          <View style={styles.locationRow}>
+            <Text style={styles.locationLabel}>Accuracy:</Text>
+            <Text style={styles.locationValue}>±{Math.round(location?.accuracy || 0)}m</Text>
+          </View>
+          <TouchableOpacity
+            onPress={stopSharing}
+            disabled={loading}
+            style={[styles.locationBtn, styles.locationBtnDanger]}
+          >
+            <Text style={styles.locationBtnText}>Stop Sharing Location</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <TouchableOpacity
+          onPress={startSharing}
+          disabled={loading}
+          style={[styles.locationBtn, styles.locationBtnPrimary]}
+        >
+          <Text style={styles.locationBtnText}>{loading ? 'Starting...' : 'Start Sharing Location'}</Text>
+        </TouchableOpacity>
+      )
+    </View>
+  );
+};
+
+const CustomerLocationViewing = ({ bookingId }: { bookingId: string }) => {
+  const [location, setLocation] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const intervalRef = useRef<any>(null);
+
+  const fetchLocation = async () => {
+    try {
+      const res = await API.get(`/provider-location/current/?booking_id=${bookingId}`);
+      if (res.data?.location) {
+        setLocation(res.data.location);
+        setError(null);
+      } else {
+        setLocation(null);
+        setError(res.data?.message || 'Provider is not currently sharing location.');
+      }
+    } catch (err) {
+      console.error('Failed to fetch location:', err);
+      setError('Failed to load provider location.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchLocation();
+    intervalRef.current = setInterval(fetchLocation, 10000);
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [bookingId]);
+
+  if (loading && !location) {
+    return (
+      <View style={styles.locationCard}>
+        <Text style={styles.locationTitle}>Provider Location</Text>
+        <Text style={{ color: Colors.textMuted, fontSize: 13 }}>Loading provider location...</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.locationCard}>
+      <Text style={styles.locationTitle}>Provider Live Location</Text>
+
+      {error && !location && (
+        <Text style={{ color: Colors.amber, fontSize: 13 }}>{error}</Text>
+      )}
+
+      {location && (
+        <View>
+          <View style={styles.locationRow}>
+            <Text style={styles.locationLabel}>Latitude:</Text>
+            <Text style={styles.locationValue}>{location.latitude?.toFixed(6)}</Text>
+          </View>
+          <View style={styles.locationRow}>
+            <Text style={styles.locationLabel}>Longitude:</Text>
+            <Text style={styles.locationValue}>{location.longitude?.toFixed(6)}</Text>
+          </View>
+          {location.accuracy && (
+            <View style={styles.locationRow}>
+              <Text style={styles.locationLabel}>Accuracy:</Text>
+              <Text style={styles.locationValue}>±{Math.round(location.accuracy)}m</Text>
+            </View>
+          )}
+          {location.updated_at && (
+            <View style={styles.locationRow}>
+              <Text style={styles.locationLabel}>Last Updated:</Text>
+              <Text style={styles.locationValue}>{new Date(location.updated_at).toLocaleTimeString()}</Text>
+            </View>
+          )}
+          <TouchableOpacity
+            onPress={() => Linking.openURL(`https://www.google.com/maps?q=${location.latitude},${location.longitude}`)}
+            style={[styles.locationBtn, styles.locationBtnSecondary]}
+          >
+            <Text style={styles.locationBtnText}>Open in Google Maps</Text>
+          </TouchableOpacity>
+        </View>
+      )
+    </View>
+  );
+};
+");
+
 const getStyles = () => StyleSheet.create({
   container: {
     flex: 1,
@@ -564,4 +801,54 @@ const getStyles = () => StyleSheet.create({
     color: '#ffffff',
     fontSize: 12,
   },
-});")
+  locationCard: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    padding: Spacing.lg,
+    marginBottom: Spacing.xl,
+  },
+  locationTitle: {
+    fontSize: 12,
+    textTransform: 'uppercase',
+    color: Colors.textSecondary,
+    fontWeight: '700',
+    marginBottom: Spacing.md,
+  },
+  locationRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.xs,
+  },
+  locationLabel: {
+    fontSize: 12,
+    color: Colors.textMuted,
+  },
+  locationValue: {
+    fontSize: 13,
+    color: Colors.text,
+    fontFamily: 'monospace',
+  },
+  locationBtn: {
+    marginTop: Spacing.md,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+  },
+  locationBtnPrimary: {
+    backgroundColor: Colors.emerald,
+  },
+  locationBtnSecondary: {
+    backgroundColor: Colors.primary,
+  },
+  locationBtnDanger: {
+    backgroundColor: Colors.rose,
+  },
+  locationBtnText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+});" + "\n\n// Provider Location Sharing Component\nconst ProviderLocationSharing = ({ bookingId }: { bookingId: string }) => {\n  const [sharing, setSharing] = useState(false);\n  const [location, setLocation] = useState<any>(null);\n  const [error, setError] = useState<string | null>(null);\n  const [loading, setLoading] = useState(false);\n  const watchIdRef = useRef<any>(null);\n\n  const startSharing = async () => {\n    if (!navigator.geolocation) {\n      setError('Geolocation is not supported');\n      return;\n    }\n\n    setLoading(true);\n    setError(null);\n\n    try {\n      const pos = await new Promise<any>((resolve, reject) => {\n        navigator.geolocation.getCurrentPosition(resolve, reject, {\n          enableHighAccuracy: true,\n          timeout: 10000,\n          maximumAge: 0,\n        });\n      });\n\n      const coords = {\n        latitude: pos.coords.latitude,\n        longitude: pos.coords.longitude,\n        accuracy: pos.coords.accuracy,\n      };\n\n      await updateLocation(coords);\n      setLocation(coords);\n      setSharing(true);\n\n      watchIdRef.current = navigator.geolocation.watchPosition(\n        (pos) => {\n          updateLocation({\n            latitude: pos.coords.latitude,\n            longitude: pos.coords.longitude,\n            accuracy: pos.coords.accuracy,\n          });\n        },\n        (err) => {\n          console.error('Geolocation watch error:', err);\n        },\n        {\n          enableHighAccuracy: true,\n          timeout: 10000,\n          maximumAge: 5000,\n        }\n      );\n    } catch (err) {\n      setError('Failed to get location. Please enable location access.');\n      console.error(err);\n    } finally {\n      setLoading(false);\n    }\n  };\n\n  const updateLocation = async (coords: any) => {\n    try {\n      await API.post('/provider-location/update/', {\n        booking_id: bookingId,\n        latitude: coords.latitude,\n        longitude: coords.longitude,\n        accuracy: coords.accuracy,\n        is_sharing: true,\n      });\n      setLocation(coords);\n    } catch (err) {\n      console.error('Failed to update location:', err);\n    }\n  };\n\n  const stopSharing = async () => {\n    if (watchIdRef.current) {\n      navigator.geolocation.clearWatch(watchIdRef.current);\n      watchIdRef.current = null;\n    }\n\n    try {\n      await API.post('/provider-location/stop/', {\n        booking_id: bookingId,\n      });\n    } catch (err) {\n      console.error('Failed to stop sharing:', err);\n    }\n\n    setSharing(false);\n    setLocation(null);\n  };\n\n  return (\n    <View style={styles.locationCard}>\n      <Text style={styles.locationTitle}>Live Location Sharing</Text>\n\n      {error && (\n        <View style={{ marginBottom: Spacing.md, padding: 8, backgroundColor: 'rgba(239,68,68,0.1)', borderRadius: Radius.md }}>\n          <Text style={{ color: Colors.rose, fontSize: 13 }}>{error}</Text>\n        </View>\n      )}\n\n      {sharing ? (\n        <View>\n          <View style={styles.locationRow}>\n            <Text style={styles.locationLabel}>Latitude:</Text>\n            <Text style={styles.locationValue}>{location?.latitude?.toFixed(6)}</Text>\n          </View>\n          <View style={styles.locationRow}>\n            <Text style={styles.locationLabel}>Longitude:</Text>\n            <Text style={styles.locationValue}>{location?.longitude?.toFixed(6)}</Text>\n          </View>\n          <View style={styles.locationRow}>\n            <Text style={styles.locationLabel}>Accuracy:</Text>\n            <Text style={styles.locationValue}>±{Math.round(location?.accuracy || 0)}m</Text>\n          </View>\n          <TouchableOpacity\n            onPress={stopSharing}\n            disabled={loading}\n            style={[styles.locationBtn, styles.locationBtnDanger]}\n          >\n            <Text style={styles.locationBtnText}>Stop Sharing Location</Text>\n          </TouchableOpacity>\n        </View>\n      ) : (\n        <TouchableOpacity\n          onPress={startSharing}\n          disabled={loading}\n          style={[styles.locationBtn, styles.locationBtnPrimary]}\n        >\n          <Text style={styles.locationBtnText}>{loading ? 'Starting...' : 'Start Sharing Location'}</Text>\n        </TouchableOpacity>\n      )\n    </View>\n  );\n};\n\n// Customer Location Viewing Component\nconst CustomerLocationViewing = ({ bookingId }: { bookingId: string }) => {\n  const [location, setLocation] = useState<any>(null);\n  const [loading, setLoading] = useState(true);\n  const [error, setError] = useState<string | null>(null);\n  const intervalRef = useRef<any>(null);\n\n  const fetchLocation = async () => {\n    try {\n      const res = await API.get(`/provider-location/current/?booking_id=${bookingId}`);\n      if (res.data?.location) {\n        setLocation(res.data.location);\n        setError(null);\n      } else {\n        setLocation(null);\n        setError(res.data?.message || 'Provider is not currently sharing location.');\n      }\n    } catch (err) {\n      console.error('Failed to fetch location:', err);\n      setError('Failed to load provider location.');\n    } finally {\n      setLoading(false);\n    }\n  };\n\n  useEffect(() => {\n    fetchLocation();\n    intervalRef.current = setInterval(fetchLocation, 10000);\n    return () => {\n      if (intervalRef.current) clearInterval(intervalRef.current);\n    };\n  }, [bookingId]);\n\n  if (loading && !location) {\n    return (\n      <View style={styles.locationCard}>\n        <Text style={styles.locationTitle}>Provider Location</Text>\n        <Text style={{ color: Colors.textMuted, fontSize: 13 }}>Loading provider location...</Text>\n      </View>\n    );\n  }\n\n  return (\n    <View style={styles.locationCard}>\n      <Text style={styles.locationTitle}>Provider Live Location</Text>\n\n      {error && !location && (\n        <Text style={{ color: Colors.amber, fontSize: 13 }}>{error}</Text>\n      )}\n\n      {location && (\n        <View>\n          <View style={styles.locationRow}>\n            <Text style={styles.locationLabel}>Latitude:</Text>\n            <Text style={styles.locationValue}>{location.latitude?.toFixed(6)}</Text>\n          </View>\n          <View style={styles.locationRow}>\n            <Text style={styles.locationLabel}>Longitude:</Text>\n            <Text style={styles.locationValue}>{location.longitude?.toFixed(6)}</Text>\n          </View>\n          {location.accuracy && (\n            <View style={styles.locationRow}>\n              <Text style={styles.locationLabel}>Accuracy:</Text>\n              <Text style={styles.locationValue}>±{Math.round(location.accuracy)}m</Text>\n            </View>\n          )}\n          {location.updated_at && (\n            <View style={styles.locationRow}>\n              <Text style={styles.locationLabel}>Last Updated:</Text>\n              <Text style={styles.locationValue}>{new Date(location.updated_at).toLocaleTimeString()}</Text>\n            </View>\n          )}\n          <TouchableOpacity\n            onPress={() => Linking.openURL(`https://www.google.com/maps?q=${location.latitude},${location.longitude}`)}\n            style={[styles.locationBtn, styles.locationBtnSecondary]}\n          >\n            <Text style={styles.locationBtnText}>Open in Google Maps</Text>\n          </TouchableOpacity>\n        </View>\n      )\n    </View>\n  );\n};")
