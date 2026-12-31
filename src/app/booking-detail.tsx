@@ -76,7 +76,7 @@ export default function BookingDetailScreen() {
   }, []);
 
   const canChat = booking?.booking_is_paid || booking?.provider_is_paid || false;
-  const chatAllowed = booking?.booking_chat_allowed ?? canChat;
+  const chatAllowed = booking?.booking_chat_allowed ?? booking?.status === 'IN_PROGRESS' ? true : canChat;
 
   const sendMessage = async (content: string) => {
     if (!chatAllowed) {
@@ -289,6 +289,42 @@ export default function BookingDetailScreen() {
               </TouchableOpacity>
             </View>
           )}</View>
+        </View>
+
+        {/* Location Section - shown for IN_PROGRESS bookings */}
+        {booking.status === 'IN_PROGRESS' && (
+          <View style={styles.locationSection}>
+            <Text style={styles.locationTitle}>Provider Location</Text>
+            {isProvider && (
+              <ProviderLocationSharing bookingId={id} />
+            )}
+            {isCustomer && (
+              <CustomerLocationViewing bookingId={id} />
+            )}
+          </View>
+        )}
+
+        {/* Actions */}
+        <View style={styles.actionBar}>
+          {isCustomer && !booking.customer_is_paid && (
+            <TouchableOpacity onPress={handlePayCustomer} style={styles.actionBtn}>
+              <Text style={styles.actionBtnText}>Pay Now</Text>
+            </TouchableOpacity>
+          )}
+          {isProvider && !booking.provider_is_paid && (
+            <TouchableOpacity onPress={handlePayProvider} style={styles.actionBtn}>
+              <Text style={styles.actionBtnText}>Pay Provider</Text>
+            </TouchableOpacity>
+          )}
+          {!isCustomer && !isProvider && (
+            <TouchableOpacity style={styles.disabledBtn}>
+              <Text style={styles.disabledBtnText}>Booking Completed</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
 
         {/* Actions */}
         <View style={styles.actionBar}>
