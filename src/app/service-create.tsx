@@ -252,6 +252,8 @@ export default function ServiceCreateScreen() {
                       setError('');
                     }}
                     keyboardType="numeric"
+                    autoCapitalize="none"
+                    autoCorrect={false}
                   />
                 </View>
               </View>
