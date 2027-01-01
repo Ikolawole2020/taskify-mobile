@@ -12,7 +12,9 @@ import {
   Alert,
   Platform,
   ScrollView,
+  Modal,
 } from 'react-native';
+import { Picker } from '@react-native-picker/picker';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import API, { tokenStorage, getApiErrorMessage } from '../../lib/api';
@@ -21,6 +23,15 @@ import { Colors, formatPrice } from '../../constants/theme';
 import RemoteImage from '../../components/RemoteImage';
 
 const TABS = ['ALL', 'PENDING', 'ACCEPTED', 'COMPLETED', 'CANCELLED'];
+
+const CANCEL_REASONS = [
+  'Changed my mind',
+  'Found another provider',
+  'Schedule conflict',
+  'Provider unresponsive',
+  'Price too high',
+  'Other',
+];
 
 export default function BookingsScreen() {
   const styles = getStyles();
@@ -38,6 +49,12 @@ export default function BookingsScreen() {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
+
+  // Cancel reason modal state
+  const [cancelReasonModalVisible, setCancelReasonModalVisible] = useState(false);
+  const [cancellingBookingId, setCancellingBookingId] = useState<number | null>(null);
+  const [selectedCancelReason, setSelectedCancelReason] = useState<string>('');
+  const [customCancelReason, setCustomCancelReason] = useState<string>('');
 
   const fetchData = async () => {
     try {
@@ -324,14 +341,12 @@ export default function BookingsScreen() {
         {!isProvider && (item.status === 'PENDING' || item.status === 'ACCEPTED') && (
           <TouchableOpacity
             style={[styles.actionBtn, { backgroundColor: Colors.rose, marginTop: 8 }]}
-            onPress={() =>
-              confirmAction(
-                'Cancel Booking',
-                'Are you sure you want to cancel this booking?',
-                () => handleAction(item.id, 'cancel'),
-                'Yes, Cancel'
-              )
-            }
+            onPress={() => {
+              setCancellingBookingId(item.id);
+              setSelectedCancelReason('');
+              setCustomCancelReason('');
+              setCancelReasonModalVisible(true);
+            }}
             disabled={actionLoadingId === item.id}
           >
             {actionLoadingId === item.id ? (
@@ -396,6 +411,33 @@ export default function BookingsScreen() {
         )}
       </View>
     );
+  };
+
+  // Cancel Reason Modal
+  const handleCancelConfirm = async () => {
+    if (!cancellingBookingId) return;
+    let reason = selectedCancelReason;
+    if (selectedCancelReason === 'Other') {
+      reason = customCancelReason.trim();
+      if (!reason) {
+        Alert.alert('Error', 'Please provide a reason for cancellation.');
+        return;
+      }
+    }
+    setCancelReasonModalVisible(false);
+    // Call the cancellation API with the reason
+    setActionLoadingId(cancellingBookingId);
+    try {
+      await API.post(`bookings/${cancellingBookingId}/cancel/`, { reason });
+      const res = await API.get('bookings/');
+      setBookings(res.data || []);
+      Alert.alert('Success', 'Booking cancelled successfully.');
+    } catch (error: any) {
+      Alert.alert('Error', getApiErrorMessage(error, 'Failed to cancel booking'));
+    } finally {
+      setActionLoadingId(null);
+      setCancellingBookingId(null);
+    }
   };
 
   return (
@@ -478,6 +520,79 @@ export default function BookingsScreen() {
           showsVerticalScrollIndicator={false}
         />
       )}
+
+      {/* Cancel Reason Modal */}
+      <Modal
+        visible={cancelReasonModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          setCancelReasonModalVisible(false);
+          setCancellingBookingId(null);
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Cancel Booking</Text>
+              <TouchableOpacity onPress={() => {
+                setCancelReasonModalVisible(false);
+                setCancellingBookingId(null);
+              }}>
+                <Ionicons name="close" size={24} color={Colors.text} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.modalSubtitle}>Please select a reason for cancellation</Text>
+            
+            <View style={styles.modalContent}>
+              <Picker
+                selectedValue={selectedCancelReason}
+                onValueChange={(value: string) => setSelectedCancelReason(value)}
+                style={styles.picker}
+                mode="dropdown"
+              >
+                <Picker.Item label="Select a reason" value="" />
+                {CANCEL_REASONS.map((reason) => (
+                  <Picker.Item key={reason} label={reason} value={reason} />
+                ))}
+              </Picker>
+              
+              {selectedCancelReason === 'Other' && (
+                <TextInput
+                  style={styles.customReasonInput}
+                  placeholder="Please specify the reason..."
+                  placeholderTextColor={Colors.textMuted}
+                  value={customCancelReason}
+                  onChangeText={setCustomCancelReason}
+                  multiline
+                  maxLength={500}
+                />
+              )}
+            </View>
+            
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalBtnSecondary}
+                onPress={() => {
+                  setCancelReasonModalVisible(false);
+                  setCancellingBookingId(null);
+                }}
+              >
+                <Text style={styles.modalBtnTextSecondary}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalBtnPrimary}
+                onPress={handleCancelConfirm}
+                disabled={!selectedCancelReason || (selectedCancelReason === 'Other' && !customCancelReason.trim()) || actionLoadingId !== null}
+              >
+                <Text style={styles.modalBtnTextPrimary}>
+                  {actionLoadingId === cancellingBookingId ? 'Cancelling...' : 'Confirm Cancellation'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -689,4 +804,91 @@ const getStyles = () =>
   submitReviewText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   cancelReviewBtn: { paddingVertical: 8 },
   cancelReviewText: { color: Colors.textSecondary, fontSize: 12 },
+
+  // Cancel Reason Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    width: '100%',
+    maxHeight: '85%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: Colors.text,
+  },
+  modalSubtitle: {
+    fontSize: 14,
+    color: Colors.textSecondary,
+    marginBottom: 16,
+    lineHeight: 20,
+  },
+  modalContent: {
+    gap: 12,
+    marginBottom: 20,
+  },
+  picker: {
+    height: 50,
+    backgroundColor: Colors.surfaceDark,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 10,
+    color: Colors.text,
+  },
+  customReasonInput: {
+    backgroundColor: Colors.surfaceDark,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 10,
+    padding: 12,
+    color: Colors.text,
+    fontSize: 14,
+    minHeight: 80,
+    textAlignVertical: 'top',
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  modalBtnSecondary: {
+    flex: 1,
+    backgroundColor: Colors.surfaceDark,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  modalBtnTextSecondary: {
+    color: Colors.text,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  modalBtnPrimary: {
+    flex: 1,
+    backgroundColor: Colors.rose,
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  modalBtnTextPrimary: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '700',
+  },
 });
