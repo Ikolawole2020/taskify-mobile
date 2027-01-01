@@ -15,6 +15,8 @@ const ICONS: Record<string, { icon: IconName; iconActive: IconName }> = {
   profile: { icon: 'person-outline', iconActive: 'person' },
   dashboard: { icon: 'grid-outline', iconActive: 'grid' },
   services: { icon: 'construct-outline', iconActive: 'construct' },
+  faq: { icon: 'help-circle-outline', iconActive: 'help-circle' },
+  about: { icon: 'information-circle-outline', iconActive: 'information-circle' },
 };
 
 function TabIcon({
@@ -106,6 +108,14 @@ export default function TabLayout() {
           tabBarBadge: unreadCount > 0 ? unreadCount : undefined,
           tabBarBadgeStyle: styles.badge,
         }}
+      />
+      <Tabs.Screen
+        name="faq"
+        options={{ title: 'FAQ', tabBarIcon: (p) => <TabIcon name="faq" {...p} /> }}
+      />
+      <Tabs.Screen
+        name="about"
+        options={{ title: 'About', tabBarIcon: (p) => <TabIcon name="about" {...p} /> }}
       />
       <Tabs.Screen
         name="profile"

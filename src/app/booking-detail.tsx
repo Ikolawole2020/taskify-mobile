@@ -74,12 +74,8 @@ export default function BookingDetailScreen() {
     (String(providerUserId) === String(user.id) || String(booking.provider?.id) === String(user.id))
   );
   const status = String(booking?.status || '').toUpperCase();
-  const chatAllowed = !!(
-    booking?.can_chat ??
-    booking?.booking_chat_allowed ??
-    (String(booking?.payment_status || '').toUpperCase() === 'CONFIRMED' &&
-      status !== 'COMPLETED')
-  );
+  // Chat is always open (no payment gating). Keep backend fields for reference only.
+  const chatAllowed = true;
 
   const confirmAction = (title: string, message: string, onConfirm: () => void) => {
     if (Platform.OS === 'web') {
@@ -181,8 +177,7 @@ export default function BookingDetailScreen() {
     );
   }
 
-  const paymentConfirmed =
-    String(booking.payment_status || '').toUpperCase() === 'CONFIRMED' || chatAllowed;
+  const paymentConfirmed = String(booking.payment_status || '').toUpperCase() === 'CONFIRMED';
 
   return (
     <SafeAreaView style={styles.container}>
@@ -291,19 +286,27 @@ export default function BookingDetailScreen() {
           <CustomerLocationViewing bookingId={booking.id} />
         )}
 
+        {/* Caution Banner - Always visible */}
+        <View style={styles.cautionBanner}>
+          <Text style={styles.cautionIcon}>⚠️</Text>
+          <View style={styles.cautionTextContainer}>
+            <Text style={styles.cautionTitle}>Stay safe on Taskifyer</Text>
+            <Text style={styles.cautionBody}>
+              Never pay or communicate outside the platform. We don't support off-platform transactions. If someone asks you to pay directly, report them immediately.
+            </Text>
+          </View>
+        </View>
+
         {/* Chat */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Chat</Text>
-          <Text style={styles.mutedText}>
-            {chatAllowed ? 'Messages unlocked — payment confirmed' : 'Messages locked — payment required'}
-          </Text>
           <TouchableOpacity
             onPress={openChat}
-            style={[styles.chatBtn, !chatAllowed && styles.chatBtnLocked]}
+            style={styles.chatBtn}
           >
-            <Ionicons name={chatAllowed ? 'chatbubbles' : 'lock-closed'} size={18} color="#fff" />
+            <Ionicons name="chatbubbles" size={18} color="#fff" />
             <Text style={styles.chatBtnText}>
-              {chatAllowed ? 'Open Chat' : 'View Chat'}
+              Open Chat
             </Text>
           </TouchableOpacity>
         </View>
@@ -502,8 +505,23 @@ const getStyles = () => StyleSheet.create({
   primaryBtn: { backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: 12, alignItems: 'center', marginTop: 8 },
   primaryBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
   chatBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: 12, marginTop: 8 },
-  chatBtnLocked: { backgroundColor: Colors.neutralMuted },
   chatBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  cautionBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.35)',
+    borderRadius: 10,
+    marginBottom: Spacing.lg,
+  },
+  cautionIcon: { fontSize: 18, marginTop: 2 },
+  cautionTextContainer: { flex: 1 },
+  cautionTitle: { fontSize: 12, fontWeight: '700', color: '#fbbf24', marginBottom: 2 },
+  cautionBody: { fontSize: 11, color: '#fbbf24', lineHeight: 16 },
   actionRow: { flexDirection: 'row', gap: 10, marginBottom: Spacing.md },
   actionBtn: { borderRadius: Radius.md, paddingVertical: 12, alignItems: 'center', marginBottom: Spacing.md, flex: 1 },
   actionBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },

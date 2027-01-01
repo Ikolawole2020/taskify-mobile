@@ -39,14 +39,10 @@ export default function ChatScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [sending, setSending] = useState(false);
   const [input, setInput] = useState('');
-  const [canChat, setCanChat] = useState<boolean | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const listRef = useRef<FlatList>(null);
 
-  // The backend is the source of truth for access. Older deployed API versions
-  // may not include `can_chat` / `booking_chat_allowed` yet, so also infer
-  // access from `payment_status` and booking details. Never permanently lock
-  // the composer based on a missing field: let POST /messages/ decide.
+  // Chat is always open (no payment gating). Keep backend fields for reference only.
   const resolveAccess = useCallback(async () => {
     const numericRoomId = Number(roomId);
     if (!Number.isFinite(numericRoomId) || numericRoomId <= 0) {
@@ -65,7 +61,6 @@ export default function ChatScreen() {
           setNotice(getApiErrorMessage(error, 'Could not load this booking.'));
         }
       }
-      setCanChat(false);
       setNotice('Invalid chat room. Please reopen this chat from the booking.');
       return;
     }
@@ -79,35 +74,9 @@ export default function ChatScreen() {
 
       const roomRes = await API.get(`chat-rooms/${numericRoomId}/`);
       const room = roomRes.data || {};
-      const explicit = room.can_chat ?? room.booking_chat_allowed;
-      const paymentStatus = String(room.payment_status || '').toUpperCase();
-      let allowed: boolean | null = null;
-      if (typeof explicit === 'boolean') {
-        allowed = explicit;
-      } else if (paymentStatus) {
-        allowed = paymentStatus === 'CONFIRMED';
-      } else {
-        // Very old backend without any gating fields.
-        allowed = true;
-      }
-
-      if (allowed === true && room.booking) {
-        try {
-          const bookingRes = await API.get(`bookings/${room.booking}/`);
-          if (String(bookingRes.data?.status || '').toUpperCase() === 'COMPLETED') {
-            allowed = false;
-          }
-        } catch {
-          // Ignore booking lookup failures; messages endpoint still enforces access.
-        }
-      }
-
-      setCanChat(allowed);
-      setNotice(allowed === false ? 'Chat is locked until payment is confirmed.' : null);
       setBookingTitle((title) => title || room.booking_title || 'Booking Chat');
     } catch (error: any) {
       // Transient/network errors must not disable the composer.
-      setCanChat(null);
       setNotice(getApiErrorMessage(error, 'Could not verify chat access.'));
     }
   }, [roomId, bookingIdParam, router]);
@@ -138,7 +107,7 @@ export default function ChatScreen() {
     resolveAccess();
   }, [resolveAccess]);
 
-  // Always attempt to load messages; the backend enforces chat gating.
+  // Always attempt to load messages; chat is always open
   useEffect(() => {
     fetchMessages();
   }, [fetchMessages]);
@@ -242,6 +211,17 @@ export default function ChatScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* Caution Banner - Always visible */}
+      <View style={styles.cautionBanner}>
+        <Text style={styles.cautionIcon}>⚠️</Text>
+        <View style={styles.cautionTextContainer}>
+          <Text style={styles.cautionTitle}>Stay safe on Taskifyer</Text>
+          <Text style={styles.cautionBody}>
+            Never pay or communicate outside the platform. We don't support off-platform transactions. If someone asks you to pay directly, report them immediately.
+          </Text>
+        </View>
+      </View>
+
       {notice ? (
         <TouchableOpacity style={styles.noticeBanner} onPress={() => setNotice(null)}>
           <Ionicons name="information-circle-outline" size={16} color={Colors.amber} />
@@ -250,17 +230,7 @@ export default function ChatScreen() {
       ) : null}
 
       {/* Messages */}
-      {canChat === false && messages.length === 0 ? (
-        <View style={styles.emptyBox}>
-          <View style={styles.emptyIcon}>
-            <Ionicons name="lock-closed" size={36} color={Colors.textMuted} />
-          </View>
-          <Text style={styles.emptyTitle}>Chat locked</Text>
-          <Text style={styles.emptySubtitle}>
-            Messaging with this provider unlocks once your payment is confirmed.
-          </Text>
-        </View>
-      ) : loading ? (
+      {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={Colors.primary} />
         </View>
@@ -339,6 +309,20 @@ const getStyles = () =>
   headerCenter: { flex: 1, marginLeft: 12 },
   headerTitle: { fontSize: 16, fontWeight: '800', color: Colors.text },
   headerSubtitle: { fontSize: 11, color: Colors.textSecondary, marginTop: 1 },
+  cautionBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(245, 158, 11, 0.35)',
+  },
+  cautionIcon: { fontSize: 18, marginTop: 2 },
+  cautionTextContainer: { flex: 1 },
+  cautionTitle: { fontSize: 12, fontWeight: '700', color: '#fbbf24', marginBottom: 2 },
+  cautionBody: { fontSize: 11, color: '#fbbf24', lineHeight: 16 },
   noticeBanner: {
     flexDirection: 'row',
     alignItems: 'center',

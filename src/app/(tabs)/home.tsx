@@ -406,9 +406,26 @@ export default function HomeScreen() {
               </Text>
 
               <View style={styles.serviceFooter}>
-                <View>
-                  <Text style={styles.priceLabel}>Starting at</Text>
-                  <Text style={styles.priceValue}>{formatPrice(item.price)}</Text>
+                <View style={styles.serviceFooterLeft}>
+                  {item.provider && (
+                    <View style={styles.providerRating}>
+                      <Ionicons name="star" size={12} color={Colors.amber} />
+                      <Text style={styles.providerRatingText}>
+                        {item.provider.average_rating > 0
+                          ? Number(item.provider.average_rating).toFixed(1)
+                          : 'New'}
+                        {item.provider.total_reviews > 0 && (
+                          <Text style={styles.providerRatingCount}>
+                            ({item.provider.total_reviews})
+                          </Text>
+                        )}
+                      </Text>
+                    </View>
+                  )}
+                  <View>
+                    <Text style={styles.priceLabel}>Starting at</Text>
+                    <Text style={styles.priceValue}>{formatPrice(item.price)}</Text>
+                  </View>
                 </View>
                 <View style={styles.bookButton}>
                   <Text style={styles.bookButtonText}>Book</Text>
@@ -814,6 +831,30 @@ const getStyles = () =>
       borderTopWidth: 1,
       borderTopColor: Colors.borderLight,
       paddingTop: 10,
+    },
+    serviceFooterLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    providerRating: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      backgroundColor: 'rgba(255, 193, 7, 0.1)',
+      borderRadius: Radius.sm,
+    },
+    providerRatingText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: Colors.amber,
+    },
+    providerRatingCount: {
+      fontSize: 9,
+      color: Colors.textMuted,
+      marginLeft: 2,
     },
     priceLabel: {
       fontSize: 9,
