@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import API, { tokenStorage } from './api';
-import { registerForPushNotifications } from './push';
+import { registerForPushNotifications, setupNotificationListeners } from './push';
 
 type User = {
   id: number;
@@ -41,6 +41,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(res.data);
       // Register device for push notifications once we know the user is logged in
       registerForPushNotifications();
+      // Set up notification listeners (foreground/background/killed)
+      setupNotificationListeners();
     } catch (error) {
       console.warn('Error fetching user:', error);
       setUser(null);
