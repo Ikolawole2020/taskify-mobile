@@ -234,28 +234,48 @@ export default function BookingsScreen() {
         </View>
 
         {/* Chat Button */}
-        {item.chat_room && item.can_chat && (
-          <TouchableOpacity
-            style={styles.chatBtn}
-            onPress={() =>
-              router.push({
-                pathname: '/chat' as any,
-                params: { roomId: item.chat_room.toString(), bookingTitle: item.title || item.service?.title || 'Booking Chat' },
-              })
-            }
-          >
-            <Ionicons name="chatbubble-ellipses-outline" size={14} color={Colors.blueLight} />
-            <Text style={styles.chatBtnText}>Open Chat</Text>
-          </TouchableOpacity>
-        )}
-        {item.chat_room && !item.can_chat && (
-          <View style={styles.lockNoteBox}>
-            <Ionicons name="lock-closed" size={13} color={Colors.textMuted} />
-            <Text style={styles.lockNoteText}>
-              Chat unlocks after payment is confirmed
-            </Text>
-          </View>
-        )}
+        {item.chat_room && (() => {
+          const explicit = item.can_chat ?? item.booking_chat_allowed;
+          const chatEnabled =
+            typeof explicit === 'boolean'
+              ? explicit
+              : String(item.payment_status || '').toUpperCase() === 'CONFIRMED' &&
+                String(item.status || '').toUpperCase() !== 'COMPLETED';
+          return (
+            <View>
+              <TouchableOpacity
+                style={styles.chatBtn}
+                onPress={() =>
+                  router.push({
+                    pathname: '/chat' as any,
+                    params: {
+                      roomId: String(item.chat_room),
+                      bookingId: String(item.id),
+                      bookingTitle: item.title || item.service?.title || 'Booking Chat',
+                    },
+                  })
+                }
+              >
+                <Ionicons
+                  name={chatEnabled ? 'chatbubble-ellipses-outline' : 'lock-closed'}
+                  size={14}
+                  color={chatEnabled ? Colors.blueLight : Colors.textMuted}
+                />
+                <Text style={styles.chatBtnText}>
+                  {chatEnabled ? 'Open Chat' : 'Chat (Locked)'}
+                </Text>
+              </TouchableOpacity>
+              {!chatEnabled && (
+                <View style={styles.lockNoteBox}>
+                  <Ionicons name="lock-closed" size={13} color={Colors.textMuted} />
+                  <Text style={styles.lockNoteText}>
+                    Chat unlocks after payment is confirmed
+                  </Text>
+                </View>
+              )}
+            </View>
+          );
+        })()}
 
         {/* Provider Actions */}
         {isProvider && item.status === 'PENDING' && (

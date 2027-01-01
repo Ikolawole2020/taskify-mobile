@@ -26,25 +26,18 @@ export default function ProviderProfileScreen() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [providerRes] = await Promise.all([
+        const [providerRes, reviewsRes] = await Promise.all([
           API.get(`providers/${id}/`),
           API.get(`reviews/?provider=${id}`).catch(() => ({ data: [] })),
         ]);
 
         setProvider(providerRes.data);
-
-        // Fetch reviews separately
-        try {
-          const reviewsRes = await API.get(`reviews/?provider=${id}`);
-          const providerReviews = Array.isArray(reviewsRes.data)
-            ? reviewsRes.data.filter(
-                (r: any) => r.provider === Number(id) || r.provider?.id === Number(id)
-              )
-            : [];
-          setReviews(providerReviews);
-        } catch (e) {
-          console.warn('Error fetching reviews:', e);
-        }
+        const providerReviews = Array.isArray(reviewsRes.data)
+          ? reviewsRes.data.filter(
+              (r: any) => r.provider === Number(id) || r.provider?.id === Number(id)
+            )
+          : [];
+        setReviews(providerReviews);
       } catch (error) {
         console.warn('Failed to load provider profile:', error);
       } finally {

@@ -48,13 +48,7 @@ const darkPalette: Palette = {
   // Surface variations
   neutral: '#1e293b', // slate-900
   neutralDark: '#0f172a', // slate-950
-  neutralMuted: '#475569', // slate-600,
-  
-  // Status colors (enhanced)
-  success: '#10b981',
-  error: '#ef4444',
-  warning: '#f59e0b',
-  info: '#3b82f6',
+  neutralMuted: '#475569', // slate-600
 };
 
 const lightPalette: Palette = {
@@ -94,13 +88,7 @@ const lightPalette: Palette = {
   // Surface variations
   neutral: '#f1f5f9', // slate-100
   neutralDark: '#e2e8f0', // slate-200
-  neutralMuted: '#94a3b8', // slate-400,
-  
-  // Status colors (enhanced)
-  success: '#059669',
-  error: '#dc2626',
-  warning: '#d97706',
-  info: '#3b82f6',
+  neutralMuted: '#94a3b8', // slate-400
 };
 
 export type ThemeMode = 'dark' | 'light';
@@ -123,11 +111,24 @@ export function toggleThemeMode(): ThemeMode {
 const palettes: Record<ThemeMode, Palette> = { dark: darkPalette, light: lightPalette };
 
 // Live Colors object — reads resolve dynamically against the active palette.
+// Backward-compatible aliases for older color names used across screens.
+const colorAliases: Record<string, string> = {
+  emerald: 'success',
+  rose: 'error',
+  danger: 'error',
+  amber: 'warning',
+  blue: 'info',
+  blueLight: 'infoLight',
+  cyan: 'infoLight',
+  slate800: 'neutral',
+};
+
 export const Colors: Record<string, string> = new Proxy(
   {} as Record<string, string>,
   {
     get(_target, prop: string) {
-      return palettes[activeMode][prop] ?? darkPalette[prop] ?? lightPalette[prop] ?? prop;
+      const key = colorAliases[prop] ?? prop;
+      return palettes[activeMode][key] ?? darkPalette[key] ?? lightPalette[key] ?? prop;
     },
   }
 );

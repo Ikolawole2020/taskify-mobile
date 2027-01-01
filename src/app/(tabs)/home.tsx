@@ -521,6 +521,9 @@ const getStyles = () =>
       paddingTop: 12,
       paddingBottom: 8,
     },
+    headerLeft: {
+      flex: 1,
+    },
     headerTitle: {
       fontSize: 24,
       fontWeight: '900',

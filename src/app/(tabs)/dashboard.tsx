@@ -13,7 +13,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import API, { tokenStorage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { Colors, formatPrice, Radius } from '../../constants/theme';
+import { Colors, formatPrice, Radius, Spacing } from '../../constants/theme';
 
 export default function DashboardTab() {
   const styles = getStyles();
@@ -245,6 +245,7 @@ export default function DashboardTab() {
 const getStyles = () =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.background },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     header: {
       flexDirection: 'row',
       justifyContent: 'space-between',

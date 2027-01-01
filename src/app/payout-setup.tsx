@@ -19,41 +19,30 @@ import {
 } from '../constants/theme';
 
 export default function PayoutSetupScreen() {
+  const styles = getStyles();
   const router = useRouter();
   const [accountNumber, setAccountNumber] = useState('');
   const [selectedBank, setSelectedBank] = useState<{
     name: string;
     code: string;
   } | null>(null);
+  const [nigerianBanks, setNigerianBanks] = useState<{ name: string; code: string }[]>([]);
   const [resolvedName, setResolvedName] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [bankModalVisible, setBankModalVisible] = useState(false);
 
-  // Static Nigerian banks list (no API call needed)
-  const nigerianBanks = [
-    { name: 'Guaranty Trust Bank (GTB)', code: 'GTB' },
-    { name: 'Access Bank', code: 'ACC' },
-    { name: 'Zenith Bank', code: 'ZEN' },
-    { name: 'First Bank of Nigeria', code: 'FIR' },
-    { name: 'Union Bank', code: 'UBA' },
-    { name: 'Ecobank', code: 'ECO' },
-    { name: 'Stanbic IBTC', code: 'STB' },
-    { name: 'United Bank for Africa', code: 'UBA' },
-    { name: 'Fidelity Bank', code: 'FID' },
-    { name: 'Stanbic IBTC Bank', code: 'STB' },
-    { name: 'KeyStone Bank', code: 'KEY' },
-    { name: 'Wema Bank', code: 'WEM' },
-    { name: 'SunTrust', code: 'SUN' },
-    { name: 'Polaris Bank', code: 'POL' },
-    { name: 'Jaiz Bank', code: 'JAI' },
-  ];
-
   useEffect(() => {
-    setSelectedBank(nigerianBanks[0]);
+    API.get('payments/banks/')
+      .then((res) => {
+        const banks = res.data?.banks || [];
+        setNigerianBanks(banks);
+        if (banks.length) setSelectedBank(banks[0]);
+      })
+      .catch(() => setNigerianBanks([]));
   }, []);
 
-  // Resolve account name using static bank data - account number validation
+  // Resolve account name via backend (parity with web /payout-setup)
   useEffect(() => {
     if (accountNumber.length !== 10 || !selectedBank) {
       setResolvedName(null);
@@ -61,10 +50,20 @@ export default function PayoutSetupScreen() {
       return;
     }
     setResolving(true);
-    setTimeout(() => {
-      setResolvedName(`Account name pending verification for ${selectedBank.name}`);
-      setResolving(false);
-    }, 400);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await API.post('payments/resolve-account/', {
+          account_number: accountNumber,
+          bank_code: selectedBank.code,
+        });
+        setResolvedName(res.data?.account_name || null);
+      } catch {
+        setResolvedName(null);
+      } finally {
+        setResolving(false);
+      }
+    }, 600);
+    return () => clearTimeout(timer);
   }, [accountNumber, selectedBank]);
 
   const submit = async () => {
@@ -141,13 +140,13 @@ export default function PayoutSetupScreen() {
               <ActivityIndicator size="small" color={Colors.primary} />
             ) : resolvedName ? (
               <>
-                <Ionicons name="checkmark-circle" size={18} color={Colors.emerald} />
+                <Ionicons name="checkmark-circle" size={18} color={Colors.success} />
                 <Text style={styles.resolvedText}>{resolvedName}</Text>
               </>
             ) : (
               <>
-                <Ionicons name="alert-circle" size={18} color={Colors.amber} />
-                <Text style={[styles.resolvedText, { color: Colors.amber }]}>
+                <Ionicons name="alert-circle" size={18} color={Colors.warning} />
+                <Text style={[styles.resolvedText, { color: Colors.warning }]}>
                   Could not verify this account number
                 </Text>
               </>
@@ -259,7 +258,7 @@ const getStyles = () =>
       gap: Spacing.sm,
       marginBottom: Spacing.lg,
     },
-    resolvedText: { fontSize: 14, fontWeight: '700', color: Colors.emerald, flex: 1 },
+    resolvedText: { fontSize: 14, fontWeight: '700', color: Colors.success, flex: 1 },
     submitBtn: {
       backgroundColor: Colors.primary,
       borderRadius: Radius.md,

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -10,8 +10,10 @@ import {
   SafeAreaView,
   RefreshControl,
   Linking,
+  Platform,
 } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo/router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import API, { getApiErrorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -22,122 +24,132 @@ import {
   Spacing,
   Radius,
   statusColors,
-  chatStatus,
-  paymentStatusLabels,
 } from '../constants/theme';
+
+function firstParam(value: any): string {
+  if (Array.isArray(value)) return String(value[0] ?? '');
+  return value == null ? '' : String(value);
+}
 
 export default function BookingDetailScreen() {
   const styles = getStyles();
   const router = useRouter();
-  const { id } = useLocalSearchParams();
+  const params = useLocalSearchParams();
+  const id = firstParam(params.id);
   const [booking, setBooking] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [acting, setActing] = useState(false);
-  const [newMessage, setNewMessage] = useState('');
   const { user } = useAuth();
-  const isCustomer = !!(
-    booking &&
-    user &&
-    String(booking.customer?.id || booking.customer) === String(user.id)
-  );
-  const isProvider = !!(
-    booking &&
-    user &&
-    String(booking.provider?.user?.id || booking.provider) === String(user.id)
-  );
 
-  const handleProviderAction = async (action: string) => {
-    setActing(true);
-    try {
-      await API.post(`bookings/${id}/${action}/`);
-      Alert.alert('Success', `Booking ${action}ed successfully!`);
-      fetchBooking();
-    } catch (error: any) {
-      Alert.alert('Error', getApiErrorMessage(error, `Failed to ${action} booking`));
-    } finally {
-      setActing(false);
+  const fetchBooking = useCallback(async (showLoading = true) => {
+    if (!id) {
+      setLoading(false);
+      return;
     }
-  };
-
-  const fetchBooking = useEffect(() => {
-    API.get(`/bookings/${id}/`)
-      .then((res) => {
-        setBooking(res.data || null);
-      })
-      .catch((error) => {
-        console.error('Error fetching booking:', error);
-        setBooking(null);
-      })
-      .finally(() => setLoading(false));
+    if (showLoading) setLoading(true);
+    try {
+      const res = await API.get(`bookings/${id}/`);
+      setBooking(res.data || null);
+    } catch (error: any) {
+      console.warn('Error fetching booking:', error);
+      setBooking(null);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, [id]);
 
   useEffect(() => {
     fetchBooking();
-  }, []);
+  }, [fetchBooking]);
 
-  const canChat = booking?.booking_is_paid || booking?.provider_is_paid || false;
-  const chatAllowed = booking?.booking_chat_allowed ?? booking?.status === 'IN_PROGRESS' ? true : canChat;
+  const customerId = booking?.customer?.id ?? booking?.customer;
+  const providerUserId = booking?.provider?.user?.id ?? booking?.provider?.user;
+  const isCustomer = !!(booking && user && String(customerId) === String(user.id));
+  const isProvider = !!(
+    booking &&
+    user &&
+    user.role === 'PROVIDER' &&
+    (String(providerUserId) === String(user.id) || String(booking.provider?.id) === String(user.id))
+  );
+  const status = String(booking?.status || '').toUpperCase();
+  const chatAllowed = !!(
+    booking?.can_chat ??
+    booking?.booking_chat_allowed ??
+    (String(booking?.payment_status || '').toUpperCase() === 'CONFIRMED' &&
+      status !== 'COMPLETED')
+  );
 
-  const sendMessage = async (content: string) => {
-    if (!chatAllowed) {
-      Alert.alert('Chat Locked', 'Chat is only available after payment is confirmed for this booking.');
+  const confirmAction = (title: string, message: string, onConfirm: () => void) => {
+    if (Platform.OS === 'web') {
+      if (window.confirm(`${title}\n\n${message}`)) onConfirm();
+    } else {
+      Alert.alert(title, message, [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Confirm', onPress: onConfirm },
+      ]);
+    }
+  };
+
+  const handleAction = async (action: string, endpoint?: string, successMsg?: string) => {
+    if (acting || !booking) return;
+    setActing(true);
+    try {
+      const url = endpoint || `bookings/${booking.id}/${action}/`;
+      await API.post(url);
+      if (Platform.OS !== 'web') {
+        Alert.alert('Success', successMsg || `Booking ${action} completed.`);
+      }
+      await fetchBooking(false);
+    } catch (error: any) {
+      const message = getApiErrorMessage(error, `Failed to ${action.replace('-', ' ')} booking.`);
+      if (Platform.OS !== 'web') Alert.alert('Error', message);
+      else window.alert(message);
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handlePay = async () => {
+    if (acting || !booking) return;
+    setActing(true);
+    try {
+      await API.post(`payments/initialize/${booking.id}/`).catch(() => {});
+      await API.post(`payments/confirm-manual/${booking.id}/`);
+      if (Platform.OS !== 'web') {
+        Alert.alert('Payment Submitted', 'Your payment is recorded and will be confirmed shortly. Chat unlocks once confirmed.');
+      }
+      await fetchBooking(false);
+    } catch (error: any) {
+      const message = getApiErrorMessage(error, 'Payment failed. Please try again.');
+      if (Platform.OS !== 'web') Alert.alert('Payment Failed', message);
+      else window.alert(message);
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleCancel = () => {
+    confirmAction('Cancel Booking', 'Are you sure you want to cancel this booking?', () =>
+      handleAction('cancel', undefined, 'Booking cancelled.')
+    );
+  };
+
+  const openChat = () => {
+    const roomId = booking?.chat_room_id || booking?.chat_room;
+    if (!roomId) {
+      Alert.alert('Chat unavailable', 'A chat room has not been created for this booking yet.');
       return;
     }
-    setActing(true);
-    try {
-      const msgRes = await API.post('messages/', {
-        booking: booking.id,
-        content,
-        sender: user?.id,
-        receiver: isCustomer ? booking.provider.id : booking.customer.id,
-      });
-      const updated = { ...booking, messages: [...(booking.messages || []), { id: msgRes.data.id, content, sender: user?.id, created_at: new Date() }] };
-      setBooking(updated);
-      setActing(false);
-    } catch (error: any) {
-      Alert.alert('Error', getApiErrorMessage(error));
-      setActing(false);
-    }
-  };
-
-  const handlePayCustomer = async () => {
-    if (booking?.customer_is_paid) return;
-    setActing(true);
-    try {
-      const res = await API.post('payments/', {
-        booking: booking.id,
-        amount: booking.price,
-        type: 'customer',
-        payment_method: 'card',
-      });
-      const updated = { ...booking, customer_is_paid: true, booking_is_paid: true };
-      setBooking(updated);
-      Alert.alert('Payment Successful', 'Customer payment confirmed. Chat is now unlocked.');
-    } catch (error: any) {
-      Alert.alert('Payment Failed', getApiErrorMessage(error));
-    } finally {
-      setActing(false);
-    }
-  };
-
-  const handlePayProvider = async () => {
-    if (booking?.provider_is_paid) return;
-    setActing(true);
-    try {
-      const res = await API.post('payments/', {
-        booking: booking.id,
-        amount: booking.price,
-        type: 'provider',
-        payment_method: 'card',
-      });
-      const updated = { ...booking, provider_is_paid: true, booking_is_paid: true };
-      setBooking(updated);
-      Alert.alert('Payment Successful', 'Provider payment confirmed. Chat is now unlocked.');
-    } catch (error: any) {
-      Alert.alert('Payment Failed', getApiErrorMessage(error));
-    } finally {
-      setActing(false);
-    }
+    router.push({
+      pathname: '/chat',
+      params: {
+        roomId: String(roomId),
+        bookingId: String(booking.id),
+        bookingTitle: String(booking.title || booking.service?.title || 'Booking Chat'),
+      },
+    });
   };
 
   if (loading) {
@@ -155,263 +167,172 @@ export default function BookingDetailScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.errorBox}>
-          <Ionicons name="alert-circle" size={40} color={Colors.rose} />
+          <Ionicons name="alert-circle" size={40} color={Colors.error} />
           <Text style={styles.errorText}>Booking not found</Text>
           <Text style={styles.errorSubtext}>The requested booking could not be loaded.</Text>
-          <TouchableOpacity onPress={() => router.push('/(tabs)/dashboard' as any)} style={styles.errorBtn}>
-            <Text style={styles.errorBtnText}>Go to Dashboard</Text>
+          <TouchableOpacity
+            onPress={() => router.push('/(tabs)/bookings' as any)}
+            style={styles.errorBtn}
+          >
+            <Text style={styles.errorBtnText}>Back to Bookings</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
     );
   }
 
+  const paymentConfirmed =
+    String(booking.payment_status || '').toUpperCase() === 'CONFIRMED' || chatAllowed;
+
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Booking Header */}
-        <View style={styles.header}>
-          <View style={styles.statusBadge} color={statusColors[booking.status] || Colors.textMuted}>
-            {booking.status}
-          </View>
-          <Text style={styles.headerTitle}>{booking.service_title || 'Service Booking'}</Text>
-        </View>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchBooking(false); }} />}
+      >
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+          <Ionicons name="arrow-back" size={20} color={Colors.text} />
+          <Text style={styles.backBtnText}>Back</Text>
+        </TouchableOpacity>
 
-        {/* Booking Info */}
-        <View style={styles.infoCard}>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Customer</Text>
-            <Text style={styles.infoValue}>{booking.customer?.full_name || booking.customer?.username || 'Unknown'}</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Provider</Text>
-            <Text style={styles.infoValue}>{booking.provider?.full_name || booking.provider?.username || 'Unknown'}</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Amount</Text>
-            <Text style={styles.infoValue} color={Colors.primary}>
-              {formatPrice(booking.price)}
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={[styles.statusBadge, { borderColor: (statusColors as Record<string, string>)[status] || Colors.textMuted }]}>
+            <Text style={[styles.statusBadgeText, { color: (statusColors as Record<string, string>)[status] || Colors.textMuted }]}>
+              {status || 'UNKNOWN'}
             </Text>
           </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Scheduled Date</Text>
-            <Text style={styles.infoValue}>{booking.scheduled_date ? new Date(booking.scheduled_date).toLocaleDateString() : 'Not set'}</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Scheduled Time</Text>
-            <Text style={styles.infoValue}>{booking.scheduled_time || 'Not set'}</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Address</Text>
-            <Text style={styles.infoValue}>{booking.address || 'Not specified'}</Text>
-          </View>
+          <Text style={styles.headerTitle}>{booking.service?.title || booking.title || 'Service Booking'}</Text>
+          <Text style={styles.headerSub}>Booking #{booking.id}</Text>
+        </View>
+
+        {/* Info Card */}
+        <View style={styles.infoCard}>
+          <InfoRow label="Customer" value={booking.customer?.full_name || booking.customer?.username || 'N/A'} />
+          <InfoRow label="Provider" value={booking.provider?.user?.username || booking.provider?.business_name || 'N/A'} />
+          <InfoRow label="Amount" value={formatPrice(booking.price)} highlight />
+          <InfoRow label="Scheduled" value={`${formatDate(booking.scheduled_date) || 'Not set'} ${booking.scheduled_time || ''}`.trim()} />
+          <InfoRow label="Address" value={booking.address || 'Not specified'} />
+          <InfoRow label="City" value={booking.city || 'Not specified'} />
+          {!!booking.description && <InfoRow label="Description" value={booking.description} />}
         </View>
 
         {/* Payment Section */}
-        {isCustomer && (
-          <View style={styles.paymentSection}>
-            <Text style={styles.paymentLabel}>Payment Status</Text>
-            <View style={styles.paymentStatus}>
-              {booking.customer_is_paid ? (
-                <View style={styles.paidChip}>
-                  <Ionicons name="checkmark-done" size={12} color={Colors.emerald} /> Paid
-                </View>
-              ) : (
-                <TouchableOpacity onPress={handlePayCustomer} style={styles.payBtn}>
-                  <Text style={styles.payBtnText}>Pay {formatPrice(booking.price)}</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          </View>
-        )}}
-
-        {isProvider && (
-          <View style={styles.paymentSection}>
-            <Text style={styles.paymentLabel}>Payment Status</Text>
-            <View style={styles.paymentStatus}>
-              {booking.provider_is_paid ? (
-                <View style={styles.paidChip}>
-                  <Ionicons name="checkmark-done" size={12} color={Colors.emerald} /> Paid
-                </View>
-              ) : (
-                <TouchableOpacity onPress={handlePayProvider} style={styles.payBtn}>
-                  <Text style={styles.payBtnText}>Pay {formatPrice(booking.price)}</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          </View>
-        )}}
-
-        {/* Chat Section */}
-        <View style={styles.chatSection}>
-          <Text style={styles.chatTitle}>Chat</Text>
-          <View style={styles.chatSubTitle}>
-            {booking_chat_allowed ? 'Messages unlocked — payment confirmed' : 'Messages locked — payment required'}
-          </View>
-          <View style={styles.chatAvailable} status={chatStatus[booking.booking_chat_allowed ? 'allowed' : 'locked']}>
-            {chatAllowed ? (
-              <View style={styles.chatMessages}>
-                {booking.messages?.map((msg: any, i: number) => (
-                  <View key={i} style={styles.messageBubble}>
-                    <Text style={styles.messageText}>
-                      {msg.sender === user?.id ? 'Me' : msg.sender === booking.provider.id ? 'Provider' : 'Customer'}: {msg.content}
-                    </Text>
-                    <Text style={styles.messageTime}>
-                      {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </Text>
-                  </View>
-                ))}
-                {booking.messages.length === 0 && (
-                  <Text style={styles.emptyMessage}>Start the conversation…</Text>
-                )}
+        {isCustomer && status !== 'COMPLETED' && (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Payment</Text>
+            {paymentConfirmed ? (
+              <View style={styles.paidChip}>
+                <Ionicons name="checkmark-done" size={16} color={Colors.success} />
+                <Text style={styles.paidChipText}>Payment confirmed</Text>
               </View>
             ) : (
-              <View style={styles.chatLocked}>
-                <Ionicons name="lock" size={24} color={Colors.rose} />
-                <Text style={styles.chatLockedText}>Chat locked</Text>
-                <Text style={styles.chatLockedSub}>
-                  Payment required before chatting.{(booking.customer_is_paid || booking.provider_is_paid) && ' (Click to pay)'}
+              <>
+                <Text style={styles.mutedText}>
+                  Status: {String(booking.payment_status || 'UNPAID').replace(/_/g, ' ')}
                 </Text>
-              </View>
-            )}
-          </View>
-          {chatAllowed && (
-            <View style={styles.chatInputRow}>
-              <TextInput
-                style={styles.chatInput}
-                placeholder="Type a message..."
-                value={newMessage || ''}
-                onChangeText={setNewMessage}
-                autoCapitalize="sentences"
-              />
-              <TouchableOpacity onPress={() => sendMessage(newMessage || '')} style={styles.chatSendBtn}>
-                <Ionicons name="send" size={18} color={Colors.primary} />
-              </TouchableOpacity>
-            </View>
-          )}</View>
-        </View>
-
-        {/* Location Section - shown for IN_PROGRESS bookings */}
-        {booking.status === 'IN_PROGRESS' && (
-          <View style={styles.locationSection}>
-            <Text style={styles.locationTitle}>Provider Location</Text>
-            {isProvider && (
-              <ProviderLocationSharing bookingId={id} />
-            )}
-            {isCustomer && (
-              <CustomerLocationViewing bookingId={id} />
+                <TouchableOpacity disabled={acting} onPress={handlePay} style={styles.primaryBtn}>
+                  <Text style={styles.primaryBtnText}>
+                    {acting ? 'Processing...' : `Pay ${formatPrice(booking.price)}`}
+                  </Text>
+                </TouchableOpacity>
+              </>
             )}
           </View>
         )}
 
-        {/* Actions */}
-        <View style={styles.actionBar}>
-          {isCustomer && !booking.customer_is_paid && (
-            <TouchableOpacity onPress={handlePayCustomer} style={styles.actionBtn}>
-              <Text style={styles.actionBtnText}>Pay Now</Text>
+        {/* Provider Actions */}
+        {isProvider && status === 'PENDING' && (
+          <View style={styles.actionRow}>
+            <TouchableOpacity disabled={acting} onPress={() => handleAction('accept')} style={[styles.actionBtn, { backgroundColor: Colors.success }]}>
+              <Text style={styles.actionBtnText}>Accept</Text>
             </TouchableOpacity>
-          )}
-          {isProvider && !booking.provider_is_paid && (
-            <TouchableOpacity onPress={handlePayProvider} style={styles.actionBtn}>
-              <Text style={styles.actionBtnText}>Pay Provider</Text>
+            <TouchableOpacity disabled={acting} onPress={() => handleAction('reject')} style={[styles.actionBtn, { backgroundColor: Colors.error }]}>
+              <Text style={styles.actionBtnText}>Reject</Text>
             </TouchableOpacity>
-          )}
-          {!isCustomer && !isProvider && (
-            <TouchableOpacity style={styles.disabledBtn}>
-              <Text style={styles.disabledBtnText}>Booking Completed</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
-  );
+          </View>
+        )}
+        {isProvider && status === 'ACCEPTED' && (
+          <TouchableOpacity disabled={acting} onPress={() => handleAction('start')} style={[styles.actionBtn, { backgroundColor: Colors.info }]}>
+            <Text style={styles.actionBtnText}>Start Job</Text>
+          </TouchableOpacity>
+        )}
+        {(isProvider && (status === 'ACCEPTED' || status === 'IN_PROGRESS')) && (
+          <TouchableOpacity disabled={acting} onPress={() => handleAction('complete')} style={[styles.actionBtn, { backgroundColor: Colors.primary }]}>
+            <Text style={styles.actionBtnText}>Mark Complete</Text>
+          </TouchableOpacity>
+        )}
+        {isCustomer && (status === 'AWAITING_CONFIRMATION' || status === 'IN_PROGRESS') && (
+          <TouchableOpacity
+            disabled={acting}
+            onPress={() => handleAction('confirm-completion', `payments/confirm-completion/${booking.id}/`, 'Completion confirmed!')}
+            style={[styles.actionBtn, { backgroundColor: Colors.success }]}
+          >
+            <Text style={styles.actionBtnText}>Confirm Completion</Text>
+          </TouchableOpacity>
+        )}
+        {isCustomer && !['COMPLETED', 'CANCELLED'].includes(status) && (
+          <TouchableOpacity disabled={acting} onPress={handleCancel} style={[styles.actionBtn, { backgroundColor: Colors.error }]}>
+            <Text style={styles.actionBtnText}>Cancel Booking</Text>
+          </TouchableOpacity>
+        )}
+        {(isCustomer || isProvider) && ['ACCEPTED', 'IN_PROGRESS'].includes(status) && (
+          <TouchableOpacity disabled={acting} onPress={() => handleAction('dispute')} style={styles.secondaryBtn}>
+            <Text style={styles.secondaryBtnText}>Open Dispute</Text>
+          </TouchableOpacity>
+        )}
 
-        {/* Actions */}
-        <View style={styles.actionBar}>
-          {isCustomer && !booking.customer_is_paid && (
-            <TouchableOpacity onPress={handlePayCustomer} style={styles.actionBtn}>
-              <Text style={styles.actionBtnText}>Pay Now</Text>
-            </TouchableOpacity>
-          )}
-          {isProvider && !booking.provider_is_paid && (
-            <TouchableOpacity onPress={handlePayProvider} style={styles.actionBtn}>
-              <Text style={styles.actionBtnText}>Pay Provider</Text>
-            </TouchableOpacity>
-          )}
-          {!isCustomer && !isProvider && (
-            <TouchableOpacity style={styles.disabledBtn}>
-              <Text style={styles.disabledBtnText}>Booking Completed</Text>
-            </TouchableOpacity>
-          )}
+        {/* Live Location */}
+        {status === 'IN_PROGRESS' && isProvider && (
+          <ProviderLocationSharing bookingId={booking.id} />
+        )}
+        {status === 'IN_PROGRESS' && isCustomer && (
+          <CustomerLocationViewing bookingId={booking.id} />
+        )}
+
+        {/* Chat */}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Chat</Text>
+          <Text style={styles.mutedText}>
+            {chatAllowed ? 'Messages unlocked — payment confirmed' : 'Messages locked — payment required'}
+          </Text>
+          <TouchableOpacity
+            onPress={openChat}
+            style={[styles.chatBtn, !chatAllowed && styles.chatBtnLocked]}
+          >
+            <Ionicons name={chatAllowed ? 'chatbubbles' : 'lock-closed'} size={18} color="#fff" />
+            <Text style={styles.chatBtnText}>
+              {chatAllowed ? 'Open Chat' : 'View Chat'}
+            </Text>
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-const ProviderLocationSharing = ({ bookingId }: { bookingId: string }) => {
+function InfoRow({ label, value, highlight = false }: { label: string; value: string; highlight?: boolean }) {
+  const styles = getStyles();
+  return (
+    <View style={styles.infoRow}>
+      <Text style={styles.infoLabel}>{label}</Text>
+      <Text style={[styles.infoValue, highlight && styles.infoValueHighlight]}>{value}</Text>
+    </View>
+  );
+}
+
+function ProviderLocationSharing({ bookingId }: { bookingId: number | string }) {
+  const styles = getStyles();
   const [sharing, setSharing] = useState(false);
   const [location, setLocation] = useState<any>(null);
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const watchIdRef = useRef<any>(null);
+  const [error, setError] = useState<string | null>(null);
+  const watchRef = useRef<any>(null);
 
-  const startSharing = async () => {
-    if (!navigator.geolocation) {
-      setError('Geolocation is not supported');
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-
+  const pushLocation = useCallback(async (coords: any) => {
     try {
-      const pos = await new Promise<any>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true,
-          timeout: 10000,
-          maximumAge: 0,
-        });
-      });
-
-      const coords = {
-        latitude: pos.coords.latitude,
-        longitude: pos.coords.longitude,
-        accuracy: pos.coords.accuracy,
-      };
-
-      await updateLocation(coords);
-      setLocation(coords);
-      setSharing(true);
-
-      watchIdRef.current = navigator.geolocation.watchPosition(
-        (pos) => {
-          updateLocation({
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracy: pos.coords.accuracy,
-          });
-        },
-        (err) => {
-          console.error('Geolocation watch error:', err);
-        },
-        {
-          enableHighAccuracy: true,
-          timeout: 10000,
-          maximumAge: 5000,
-        }
-      );
-    } catch (err) {
-      setError('Failed to get location. Please enable location access.');
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const updateLocation = async (coords: any) => {
-    try {
-      await API.post('/provider-location/update/', {
+      await API.post('provider-location/update/', {
         booking_id: bookingId,
         latitude: coords.latitude,
         longitude: coords.longitude,
@@ -419,83 +340,97 @@ const ProviderLocationSharing = ({ bookingId }: { bookingId: string }) => {
         is_sharing: true,
       });
       setLocation(coords);
-    } catch (err) {
-      console.error('Failed to update location:', err);
+      setError(null);
+    } catch (err: any) {
+      setError(getApiErrorMessage(err, 'Failed to share location.'));
+    }
+  }, [bookingId]);
+
+  useEffect(() => {
+    return () => {
+      if (watchRef.current?.remove) watchRef.current.remove();
+    };
+  }, []);
+
+  const startSharing = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (perm.status !== 'granted') {
+        setError('Location permission is required to share your location.');
+        return;
+      }
+      const current = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+      });
+      const coords = {
+        latitude: current.coords.latitude,
+        longitude: current.coords.longitude,
+        accuracy: current.coords.accuracy,
+      };
+      await pushLocation(coords);
+      setSharing(true);
+      watchRef.current = await Location.watchPositionAsync(
+        { accuracy: Location.Accuracy.High, distanceInterval: 10, timeInterval: 5000 },
+        (next) => pushLocation({
+          latitude: next.coords.latitude,
+          longitude: next.coords.longitude,
+          accuracy: next.coords.accuracy,
+        })
+      );
+    } catch (err: any) {
+      setError(getApiErrorMessage(err, 'Could not start location sharing.'));
+    } finally {
+      setLoading(false);
     }
   };
 
   const stopSharing = async () => {
-    if (watchIdRef.current) {
-      navigator.geolocation.clearWatch(watchIdRef.current);
-      watchIdRef.current = null;
-    }
-
+    setLoading(true);
     try {
-      await API.post('/provider-location/stop/', {
-        booking_id: bookingId,
-      });
-    } catch (err) {
-      console.error('Failed to stop sharing:', err);
+      if (watchRef.current?.remove) watchRef.current.remove();
+      watchRef.current = null;
+      await API.post('provider-location/stop/', { booking_id: bookingId });
+      setSharing(false);
+      setLocation(null);
+    } catch (err: any) {
+      setError(getApiErrorMessage(err, 'Failed to stop location sharing.'));
+    } finally {
+      setLoading(false);
     }
-
-    setSharing(false);
-    setLocation(null);
   };
 
   return (
-    <View style={styles.locationCard}>
-      <Text style={styles.locationTitle}>Live Location Sharing</Text>
-
-      {error && (
-        <View style={{ marginBottom: Spacing.md, padding: 8, backgroundColor: 'rgba(239,68,68,0.1)', borderRadius: Radius.md }}>
-          <Text style={{ color: Colors.rose, fontSize: 13 }}>{error}</Text>
-        </View>
-      )}
-
-      {sharing ? (
-        <View>
-          <View style={styles.locationRow}>
-            <Text style={styles.locationLabel}>Latitude:</Text>
-            <Text style={styles.locationValue}>{location?.latitude?.toFixed(6)}</Text>
-          </View>
-          <View style={styles.locationRow}>
-            <Text style={styles.locationLabel}>Longitude:</Text>
-            <Text style={styles.locationValue}>{location?.longitude?.toFixed(6)}</Text>
-          </View>
-          <View style={styles.locationRow}>
-            <Text style={styles.locationLabel}>Accuracy:</Text>
-            <Text style={styles.locationValue}>±{Math.round(location?.accuracy || 0)}m</Text>
-          </View>
-          <TouchableOpacity
-            onPress={stopSharing}
-            disabled={loading}
-            style={[styles.locationBtn, styles.locationBtnDanger]}
-          >
-            <Text style={styles.locationBtnText}>Stop Sharing Location</Text>
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>Live Location Sharing</Text>
+      {!!error && <Text style={styles.errorText}>{error}</Text>}
+      {sharing && location ? (
+        <>
+          <Text style={styles.mutedText}>
+            Lat {Number(location.latitude).toFixed(6)} · Lng {Number(location.longitude).toFixed(6)}
+          </Text>
+          <TouchableOpacity disabled={loading} onPress={stopSharing} style={[styles.actionBtn, { backgroundColor: Colors.error }]}>
+            <Text style={styles.actionBtnText}>Stop Sharing Location</Text>
           </TouchableOpacity>
-        </View>
+        </>
       ) : (
-        <TouchableOpacity
-          onPress={startSharing}
-          disabled={loading}
-          style={[styles.locationBtn, styles.locationBtnPrimary]}
-        >
-          <Text style={styles.locationBtnText}>{loading ? 'Starting...' : 'Start Sharing Location'}</Text>
+        <TouchableOpacity disabled={loading} onPress={startSharing} style={[styles.actionBtn, { backgroundColor: Colors.success }]}>
+          <Text style={styles.actionBtnText}>{loading ? 'Starting...' : 'Start Sharing Location'}</Text>
         </TouchableOpacity>
-      )
+      )}
     </View>
   );
-};
+}
 
-const CustomerLocationViewing = ({ bookingId }: { bookingId: string }) => {
+function CustomerLocationViewing({ bookingId }: { bookingId: number | string }) {
+  const styles = getStyles();
   const [location, setLocation] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const intervalRef = useRef<any>(null);
 
-  const fetchLocation = async () => {
+  const fetchLocation = useCallback(async () => {
     try {
-      const res = await API.get(`/provider-location/current/?booking_id=${bookingId}`);
+      const res = await API.get(`provider-location/current/?booking_id=${bookingId}`);
       if (res.data?.location) {
         setLocation(res.data.location);
         setError(null);
@@ -503,368 +438,75 @@ const CustomerLocationViewing = ({ bookingId }: { bookingId: string }) => {
         setLocation(null);
         setError(res.data?.message || 'Provider is not currently sharing location.');
       }
-    } catch (err) {
-      console.error('Failed to fetch location:', err);
-      setError('Failed to load provider location.');
-    } finally {
-      setLoading(false);
+    } catch (err: any) {
+      setError(getApiErrorMessage(err, 'Failed to load provider location.'));
     }
-  };
+  }, [bookingId]);
 
   useEffect(() => {
     fetchLocation();
-    intervalRef.current = setInterval(fetchLocation, 10000);
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, [bookingId]);
+    const interval = setInterval(fetchLocation, 10000);
+    return () => clearInterval(interval);
+  }, [fetchLocation]);
 
-  if (loading && !location) {
-    return (
-      <View style={styles.locationCard}>
-        <Text style={styles.locationTitle}>Provider Location</Text>
-        <Text style={{ color: Colors.textMuted, fontSize: 13 }}>Loading provider location...</Text>
-      </View>
-    );
-  }
+  const lat = location ? Number(location.latitude) : null;
+  const lng = location ? Number(location.longitude) : null;
 
   return (
-    <View style={styles.locationCard}>
-      <Text style={styles.locationTitle}>Provider Live Location</Text>
-
-      {error && !location && (
-        <Text style={{ color: Colors.amber, fontSize: 13 }}>{error}</Text>
-      )}
-
-      {location && (
-        <View>
-          <View style={styles.locationRow}>
-            <Text style={styles.locationLabel}>Latitude:</Text>
-            <Text style={styles.locationValue}>{location.latitude?.toFixed(6)}</Text>
-          </View>
-          <View style={styles.locationRow}>
-            <Text style={styles.locationLabel}>Longitude:</Text>
-            <Text style={styles.locationValue}>{location.longitude?.toFixed(6)}</Text>
-          </View>
-          {location.accuracy && (
-            <View style={styles.locationRow}>
-              <Text style={styles.locationLabel}>Accuracy:</Text>
-              <Text style={styles.locationValue}>±{Math.round(location.accuracy)}m</Text>
-            </View>
-          )}
-          {location.updated_at && (
-            <View style={styles.locationRow}>
-              <Text style={styles.locationLabel}>Last Updated:</Text>
-              <Text style={styles.locationValue}>{new Date(location.updated_at).toLocaleTimeString()}</Text>
-            </View>
-          )}
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>Provider Live Location</Text>
+      {location && lat !== null && lng !== null ? (
+        <>
+          <Text style={styles.mutedText}>Lat {lat.toFixed(6)} · Lng {lng.toFixed(6)}</Text>
           <TouchableOpacity
-            onPress={() => Linking.openURL(`https://www.google.com/maps?q=${location.latitude},${location.longitude}`)}
-            style={[styles.locationBtn, styles.locationBtnSecondary]}
+            onPress={() => Linking.openURL(`https://www.google.com/maps?q=${lat},${lng}`)}
+            style={[styles.actionBtn, { backgroundColor: Colors.info }]}
           >
-            <Text style={styles.locationBtnText}>Open in Google Maps</Text>
+            <Text style={styles.actionBtnText}>Open in Maps</Text>
           </TouchableOpacity>
-        </View>
-      )
+        </>
+      ) : (
+        <Text style={styles.mutedText}>{error || 'Waiting for provider to share location...'}</Text>
+      )}
     </View>
   );
-};
-");
+}
 
 const getStyles = () => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  scrollContent: {
-    padding: Spacing.lg,
-    paddingBottom: Spacing.xl,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: Spacing.xl,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderLight,
-  },
-  statusBadge: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: Radius.md,
-    fontSize: 10,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: Colors.text,
-  },
-  infoCard: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.lg,
-    padding: Spacing.lg,
-    marginBottom: Spacing.xl,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.sm,
-  },
-  infoLabel: {
-    fontSize: 11,
-    color: Colors.textMuted,
-    textTransform: 'uppercase',
-  },
-  infoValue: {
-    fontSize: 14,
-    color: Colors.text,
-    fontWeight: '500',
-  },
-  paymentSection: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.lg,
-    padding: Spacing.lg,
-    marginBottom: Spacing.xl,
-  },
-  paymentLabel: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    marginBottom: 8,
-    display: 'block',
-  },
-  paymentStatus: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 6,
-  },
-  paidChip: {
-    backgroundColor: `rgba(${Math.floor(16)}, ${Math.floor(185)}, ${Math.floor(129)}, 0.2)`,
-    borderColor: `rgba(${Math.floor(16)}, ${Math.floor(185)}, ${Math.floor(129)}, 0.5)`,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: Radius.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  payBtn: {
-    backgroundColor: Colors.primary,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: Radius.md,
-    marginTop: 6,
-    alignItems: 'center',
-  },
-  payBtnText: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  chatSection: {
-    marginBottom: Spacing.xl,
-  },
-  chatTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.text,
-    marginBottom: 4,
-  },
-  chatSubTitle: {
-    fontSize: 10,
-    color: Colors.textMuted,
-    marginBottom: 10,
-  },
-  chatAvailable: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    marginTop: 6,
-  },
-  chatLocked: {
-    backgroundColor: `rgba(${Mathfloor(239)}, ${Math.floor(68)}, ${Math.floor(68)}, 0.1)`,
-    borderColor: `rgba(${Math.floor(239)}, ${Math.floor(68)}, ${Math.floor(68)}, 0.3)`,
-    borderWidth: 1,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    marginTop: 6,
-  },
-  chatLockedText: {
-    color: Colors.rose,
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 2,
-  },
-  chatLockedSub: {
-    color: Colors.textMuted,
-    fontSize: 10,
-  },
-  chatMessages: {
-    flex: 1,
-    gap: Spacing.xs,
-    marginBottom: Spacing.md,
-  },
-  messageBubble: {
-    backgroundColor: Colors.primary,
-    color: '#ffffff',
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    maxWidth: '80%',
-    alignSelf: 'flex-end',
-  },
-  messageTime: {
-    fontSize: 9,
-    color: Colors.textMuted,
-    marginTop: 2,
-  },
-  emptyMessage: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 20,
-  },
-  chatInputRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: Spacing.md,
-    paddingBottom: Spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: Colors.borderLight,
-  },
-  chatInput: {
-    flex: 1,
-    height: 48,
-    borderColor: Colors.border,
-    borderWidth: 1,
-    borderRadius: Radius.md,
-    paddingHorizontal: 12,
-    color: Colors.text,
-    backgroundColor: Colors.background,
-  },
-  chatSendBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionBar: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-    marginTop: Spacing.xl,
-    paddingTop: Spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: Colors.borderLight,
-  },
-  actionBtn: {
-    flex: 1,
-    backgroundColor: Colors.primary,
-    paddingVertical: 12,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-  },
-  actionBtnText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  disabledBtn: {
-    backgroundColor: Colors.border,
-    paddingVertical: 12,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-  },
-  disabledBtnText: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  errorBox: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 40,
-  },
-  errorText: {
-    fontSize: 16,
-    color: Colors.rose,
-    marginBottom: 4,
-  },
-  errorSubtext: {
-    color: Colors.textSecondary,
-    marginBottom: 12,
-  },
-  errorBtn: {
-    backgroundColor: Colors.primary,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: Radius.md,
-  },
-  errorBtnText: {
-    color: '#ffffff',
-    fontSize: 12,
-  },
-  locationCard: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.lg,
-    padding: Spacing.lg,
-    marginBottom: Spacing.xl,
-  },
-  locationTitle: {
-    fontSize: 12,
-    textTransform: 'uppercase',
-    color: Colors.textSecondary,
-    fontWeight: '700',
-    marginBottom: Spacing.md,
-  },
-  locationRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.xs,
-  },
-  locationLabel: {
-    fontSize: 12,
-    color: Colors.textMuted,
-  },
-  locationValue: {
-    fontSize: 13,
-    color: Colors.text,
-    fontFamily: 'monospace',
-  },
-  locationBtn: {
-    marginTop: Spacing.md,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-  },
-  locationBtnPrimary: {
-    backgroundColor: Colors.emerald,
-  },
-  locationBtnSecondary: {
-    backgroundColor: Colors.primary,
-  },
-  locationBtnDanger: {
-    backgroundColor: Colors.rose,
-  },
-  locationBtnText: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-});" + "\n\n// Provider Location Sharing Component\nconst ProviderLocationSharing = ({ bookingId }: { bookingId: string }) => {\n  const [sharing, setSharing] = useState(false);\n  const [location, setLocation] = useState<any>(null);\n  const [error, setError] = useState<string | null>(null);\n  const [loading, setLoading] = useState(false);\n  const watchIdRef = useRef<any>(null);\n\n  const startSharing = async () => {\n    if (!navigator.geolocation) {\n      setError('Geolocation is not supported');\n      return;\n    }\n\n    setLoading(true);\n    setError(null);\n\n    try {\n      const pos = await new Promise<any>((resolve, reject) => {\n        navigator.geolocation.getCurrentPosition(resolve, reject, {\n          enableHighAccuracy: true,\n          timeout: 10000,\n          maximumAge: 0,\n        });\n      });\n\n      const coords = {\n        latitude: pos.coords.latitude,\n        longitude: pos.coords.longitude,\n        accuracy: pos.coords.accuracy,\n      };\n\n      await updateLocation(coords);\n      setLocation(coords);\n      setSharing(true);\n\n      watchIdRef.current = navigator.geolocation.watchPosition(\n        (pos) => {\n          updateLocation({\n            latitude: pos.coords.latitude,\n            longitude: pos.coords.longitude,\n            accuracy: pos.coords.accuracy,\n          });\n        },\n        (err) => {\n          console.error('Geolocation watch error:', err);\n        },\n        {\n          enableHighAccuracy: true,\n          timeout: 10000,\n          maximumAge: 5000,\n        }\n      );\n    } catch (err) {\n      setError('Failed to get location. Please enable location access.');\n      console.error(err);\n    } finally {\n      setLoading(false);\n    }\n  };\n\n  const updateLocation = async (coords: any) => {\n    try {\n      await API.post('/provider-location/update/', {\n        booking_id: bookingId,\n        latitude: coords.latitude,\n        longitude: coords.longitude,\n        accuracy: coords.accuracy,\n        is_sharing: true,\n      });\n      setLocation(coords);\n    } catch (err) {\n      console.error('Failed to update location:', err);\n    }\n  };\n\n  const stopSharing = async () => {\n    if (watchIdRef.current) {\n      navigator.geolocation.clearWatch(watchIdRef.current);\n      watchIdRef.current = null;\n    }\n\n    try {\n      await API.post('/provider-location/stop/', {\n        booking_id: bookingId,\n      });\n    } catch (err) {\n      console.error('Failed to stop sharing:', err);\n    }\n\n    setSharing(false);\n    setLocation(null);\n  };\n\n  return (\n    <View style={styles.locationCard}>\n      <Text style={styles.locationTitle}>Live Location Sharing</Text>\n\n      {error && (\n        <View style={{ marginBottom: Spacing.md, padding: 8, backgroundColor: 'rgba(239,68,68,0.1)', borderRadius: Radius.md }}>\n          <Text style={{ color: Colors.rose, fontSize: 13 }}>{error}</Text>\n        </View>\n      )}\n\n      {sharing ? (\n        <View>\n          <View style={styles.locationRow}>\n            <Text style={styles.locationLabel}>Latitude:</Text>\n            <Text style={styles.locationValue}>{location?.latitude?.toFixed(6)}</Text>\n          </View>\n          <View style={styles.locationRow}>\n            <Text style={styles.locationLabel}>Longitude:</Text>\n            <Text style={styles.locationValue}>{location?.longitude?.toFixed(6)}</Text>\n          </View>\n          <View style={styles.locationRow}>\n            <Text style={styles.locationLabel}>Accuracy:</Text>\n            <Text style={styles.locationValue}>±{Math.round(location?.accuracy || 0)}m</Text>\n          </View>\n          <TouchableOpacity\n            onPress={stopSharing}\n            disabled={loading}\n            style={[styles.locationBtn, styles.locationBtnDanger]}\n          >\n            <Text style={styles.locationBtnText}>Stop Sharing Location</Text>\n          </TouchableOpacity>\n        </View>\n      ) : (\n        <TouchableOpacity\n          onPress={startSharing}\n          disabled={loading}\n          style={[styles.locationBtn, styles.locationBtnPrimary]}\n        >\n          <Text style={styles.locationBtnText}>{loading ? 'Starting...' : 'Start Sharing Location'}</Text>\n        </TouchableOpacity>\n      )\n    </View>\n  );\n};\n\n// Customer Location Viewing Component\nconst CustomerLocationViewing = ({ bookingId }: { bookingId: string }) => {\n  const [location, setLocation] = useState<any>(null);\n  const [loading, setLoading] = useState(true);\n  const [error, setError] = useState<string | null>(null);\n  const intervalRef = useRef<any>(null);\n\n  const fetchLocation = async () => {\n    try {\n      const res = await API.get(`/provider-location/current/?booking_id=${bookingId}`);\n      if (res.data?.location) {\n        setLocation(res.data.location);\n        setError(null);\n      } else {\n        setLocation(null);\n        setError(res.data?.message || 'Provider is not currently sharing location.');\n      }\n    } catch (err) {\n      console.error('Failed to fetch location:', err);\n      setError('Failed to load provider location.');\n    } finally {\n      setLoading(false);\n    }\n  };\n\n  useEffect(() => {\n    fetchLocation();\n    intervalRef.current = setInterval(fetchLocation, 10000);\n    return () => {\n      if (intervalRef.current) clearInterval(intervalRef.current);\n    };\n  }, [bookingId]);\n\n  if (loading && !location) {\n    return (\n      <View style={styles.locationCard}>\n        <Text style={styles.locationTitle}>Provider Location</Text>\n        <Text style={{ color: Colors.textMuted, fontSize: 13 }}>Loading provider location...</Text>\n      </View>\n    );\n  }\n\n  return (\n    <View style={styles.locationCard}>\n      <Text style={styles.locationTitle}>Provider Live Location</Text>\n\n      {error && !location && (\n        <Text style={{ color: Colors.amber, fontSize: 13 }}>{error}</Text>\n      )}\n\n      {location && (\n        <View>\n          <View style={styles.locationRow}>\n            <Text style={styles.locationLabel}>Latitude:</Text>\n            <Text style={styles.locationValue}>{location.latitude?.toFixed(6)}</Text>\n          </View>\n          <View style={styles.locationRow}>\n            <Text style={styles.locationLabel}>Longitude:</Text>\n            <Text style={styles.locationValue}>{location.longitude?.toFixed(6)}</Text>\n          </View>\n          {location.accuracy && (\n            <View style={styles.locationRow}>\n              <Text style={styles.locationLabel}>Accuracy:</Text>\n              <Text style={styles.locationValue}>±{Math.round(location.accuracy)}m</Text>\n            </View>\n          )}\n          {location.updated_at && (\n            <View style={styles.locationRow}>\n              <Text style={styles.locationLabel}>Last Updated:</Text>\n              <Text style={styles.locationValue}>{new Date(location.updated_at).toLocaleTimeString()}</Text>\n            </View>\n          )}\n          <TouchableOpacity\n            onPress={() => Linking.openURL(`https://www.google.com/maps?q=${location.latitude},${location.longitude}`)}\n            style={[styles.locationBtn, styles.locationBtnSecondary]}\n          >\n            <Text style={styles.locationBtnText}>Open in Google Maps</Text>\n          </TouchableOpacity>\n        </View>\n      )\n    </View>\n  );\n};")
+  container: { flex: 1, backgroundColor: Colors.background },
+  scrollContent: { padding: Spacing.lg, paddingBottom: Spacing.xxl },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  loadingText: { marginTop: 12, color: Colors.textSecondary, fontSize: 13 },
+  errorBox: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.xl },
+  errorText: { color: Colors.error, fontSize: 14, marginTop: 8 },
+  errorSubtext: { color: Colors.textSecondary, fontSize: 12, marginTop: 4, textAlign: 'center' },
+  errorBtn: { marginTop: 16, backgroundColor: Colors.primary, paddingHorizontal: 20, paddingVertical: 10, borderRadius: Radius.md },
+  errorBtnText: { color: '#fff', fontWeight: '700' },
+  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: Spacing.lg },
+  backBtnText: { color: Colors.text, fontSize: 14, fontWeight: '600' },
+  header: { marginBottom: Spacing.lg },
+  statusBadge: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 10 },
+  statusBadgeText: { fontSize: 11, fontWeight: '700' },
+  headerTitle: { fontSize: 22, fontWeight: '800', color: Colors.text },
+  headerSub: { fontSize: 12, color: Colors.textMuted, marginTop: 4 },
+  infoCard: { backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.lg, padding: Spacing.lg, marginBottom: Spacing.lg },
+  infoRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 6 },
+  infoLabel: { fontSize: 12, color: Colors.textMuted, flex: 1 },
+  infoValue: { fontSize: 13, color: Colors.text, fontWeight: '600', flex: 2, textAlign: 'right' },
+  infoValueHighlight: { color: Colors.success, fontSize: 16 },
+  card: { backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.lg, padding: Spacing.lg, marginBottom: Spacing.lg },
+  cardTitle: { fontSize: 15, fontWeight: '800', color: Colors.text, marginBottom: 10 },
+  mutedText: { fontSize: 12, color: Colors.textSecondary, marginBottom: 10 },
+  paidChip: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  paidChipText: { color: Colors.success, fontWeight: '700', fontSize: 13 },
+  primaryBtn: { backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: 12, alignItems: 'center', marginTop: 8 },
+  primaryBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  chatBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: 12, marginTop: 8 },
+  chatBtnLocked: { backgroundColor: Colors.neutralMuted },
+  chatBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  actionRow: { flexDirection: 'row', gap: 10, marginBottom: Spacing.md },
+  actionBtn: { borderRadius: Radius.md, paddingVertical: 12, alignItems: 'center', marginBottom: Spacing.md, flex: 1 },
+  actionBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  secondaryBtn: { borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.md, paddingVertical: 12, alignItems: 'center', marginBottom: Spacing.md },
+  secondaryBtnText: { color: Colors.textSecondary, fontWeight: '600', fontSize: 13 },
+});

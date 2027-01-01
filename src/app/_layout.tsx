@@ -40,6 +40,9 @@ function AppShell() {
           <Stack.Screen name="booking-detail" />
           <Stack.Screen name="verify-provider" />
           <Stack.Screen name="payout-setup" />
+          <Stack.Screen name="provider-location" />
+          <Stack.Screen name="customer-location" />
+          <Stack.Screen name="admin" />
           <Stack.Screen name="terms" />
           <Stack.Screen name="help" />
           <Stack.Screen name="(tabs)" />
