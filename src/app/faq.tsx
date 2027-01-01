@@ -19,8 +19,8 @@ const faqs = [
         a: 'Tap "Get Started" on the welcome screen or go to the Register tab. Choose whether you are a Customer (looking for services) or Provider (offering services). Verify your email to activate your account.',
       },
       {
-        q: 'What is Taskifyer?',
-        a: 'Taskifyer is a marketplace connecting customers with verified local service providers for home services, repairs, cleaning, tutoring, and more. Book, chat, and pay securely in one place.',
+        q: 'What is Booknfix?',
+        a: 'Booknfix is a marketplace connecting customers with verified local service providers for home services, repairs, cleaning, tutoring, and more. Book, chat, and pay securely in one place.',
       },
       {
         q: 'How do I verify my email?',
@@ -78,7 +78,7 @@ const faqs = [
     category: 'Safety & Trust',
     items: [
       {
-        q: 'Is it safe to pay on Taskifyer?',
+        q: 'Is it safe to pay on Booknfix?',
         a: 'Yes. Payments are held by the platform until you confirm the job is done. Never pay a provider directly outside the platform — we cannot protect off-platform transactions.',
       },
       {
@@ -91,7 +91,7 @@ const faqs = [
       },
       {
         q: 'What is the caution banner in chat?',
-        a: 'The ⚠️ banner reminds you to keep all payments and communication on Taskifyer. Off-platform deals void your protection and are against our Terms.',
+        a: 'The ⚠️ banner reminds you to keep all payments and communication on Booknfix. Off-platform deals void your protection and are against our Terms.',
       },
     ],
   },
@@ -127,7 +127,7 @@ export default function FAQScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Text style={styles.title}>Frequently Asked Questions</Text>
-          <Text style={styles.subtitle}>Everything you need to know about Taskifyer</Text>
+          <Text style={styles.subtitle}>Everything you need to know about Booknfix</Text>
         </View>
 
         <View style={styles.categories}>

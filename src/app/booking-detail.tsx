@@ -290,7 +290,7 @@ export default function BookingDetailScreen() {
         <View style={styles.cautionBanner}>
           <Text style={styles.cautionIcon}>⚠️</Text>
           <View style={styles.cautionTextContainer}>
-            <Text style={styles.cautionTitle}>Stay safe on Taskifyer</Text>
+            <Text style={styles.cautionTitle}>Stay safe on Booknfix</Text>
             <Text style={styles.cautionBody}>
               Never pay or communicate outside the platform. We don't support off-platform transactions. If someone asks you to pay directly, report them immediately.
             </Text>

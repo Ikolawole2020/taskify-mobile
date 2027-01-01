@@ -23,7 +23,7 @@ export default function AboutScreen() {
             <Ionicons name="construct" size={60} color={Colors.primary} />
           </View>
           <Text style={styles.heroTitle}>
-            About <Text style={styles.heroTitleHighlight}>Taskifyer</Text>
+            About <Text style={styles.heroTitleHighlight}>Booknfix</Text>
           </Text>
           <Text style={styles.heroSubtitle}>
             The trusted marketplace connecting customers with verified local service providers.
@@ -39,7 +39,7 @@ export default function AboutScreen() {
           </View>
           <View style={styles.missionCard}>
             <Text style={styles.missionText}>
-              Finding reliable local services should not be a gamble. Taskifyer was built to solve the
+              Finding reliable local services should not be a gamble. Booknfix was built to solve the
               frustration of unreliable providers, unclear pricing, and payment disputes.
             </Text>
             <Text style={styles.missionText}>
@@ -81,10 +81,10 @@ export default function AboutScreen() {
           <View style={styles.safetyGrid}>
             {[
               { icon: 'checkmark-circle-outline' as const, title: 'Verified Providers', desc: 'Every provider submits ID, address proof, and certifications. Manual review by our team.' },
-              { icon: 'cash-outline' as const, title: 'Secure Payments', desc: 'Your money is held by Taskifyer until you confirm the job is complete. No upfront risk.' },
+              { icon: 'cash-outline' as const, title: 'Secure Payments', desc: 'Your money is held by Booknfix until you confirm the job is complete. No upfront risk.' },
               { icon: 'chatbubble-ellipses-outline' as const, title: 'On-Platform Chat', desc: 'All communication stays in the app. We can mediate disputes with full conversation history.' },
               { icon: 'star-outline' as const, title: 'Ratings & Reviews', desc: 'Real reviews from real customers. Providers build reputation; you make informed choices.' },
-              { icon: 'warning-outline' as const, title: 'Off-Platform Warning', desc: 'Persistent caution banner reminds you: never pay or chat outside Taskifyer.' },
+              { icon: 'warning-outline' as const, title: 'Off-Platform Warning', desc: 'Persistent caution banner reminds you: never pay or chat outside Booknfix.' },
               { icon: 'call-outline' as const, title: 'Dispute Resolution', desc: 'Open a dispute anytime. Our support team investigates and resolves fairly.' },
             ].map((feature, i) => (
               <View key={i} style={styles.safetyCard}>
@@ -106,7 +106,7 @@ export default function AboutScreen() {
           </View>
           <View style={styles.providerCard}>
             <Text style={styles.providerText}>
-              Taskifyer helps you grow your business without the hassle of chasing payments or marketing.
+              Booknfix helps you grow your business without the hassle of chasing payments or marketing.
             </Text>
             <View style={styles.providerList}>
               {[
@@ -151,7 +151,7 @@ export default function AboutScreen() {
         <View style={styles.ctaSection}>
           <Text style={styles.ctaTitle}>Ready to Get Started?</Text>
           <Text style={styles.ctaSubtitle}>
-            Whether you need a service or want to offer one, Taskifyer makes it simple, safe, and reliable.
+            Whether you need a service or want to offer one, Booknfix makes it simple, safe, and reliable.
           </Text>
           <View style={styles.ctaButtons}>
             <TouchableOpacity
@@ -185,7 +185,7 @@ export default function AboutScreen() {
         </View>
 
         <Text style={styles.copyright}>
-          © {new Date().getFullYear()} Taskifyer. All rights reserved.
+          © {new Date().getFullYear()} Booknfix. All rights reserved.
         </Text>
       </ScrollView>
     </SafeAreaView>
